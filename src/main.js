@@ -1,6 +1,7 @@
 import { Sound } from './systems/Sound';
 import { DialogueSystem } from './systems/DialogueSystem';
 import { SaveSystem } from './systems/SaveSystem';
+import { InputSystem } from './systems/InputSystem';
 
 const gameApi = (() => {
   'use strict';
@@ -52,7 +53,6 @@ const gameApi = (() => {
       adm: { m1: false, m2: false, boss: false },
       redes: { m1: false, m2: false, boss: false }
     },
-    keys: { up: false, down: false, left: false, right: false }
   };
 
   /* ==========================================================================
@@ -3873,16 +3873,16 @@ const gameApi = (() => {
         if (!this.active || this.modeType !== 'raycaster') return;
         if (shootCd > 0) shootCd--;
         if (flash > 0) flash--;
-        if (state.keys.left) angle -= 0.055;
-        if (state.keys.right) angle += 0.055;
-        if (state.keys.up) {
+        if (Input.keys.left) angle -= 0.055;
+        if (Input.keys.right) angle += 0.055;
+        if (Input.keys.up) {
           const nx = px + Math.cos(angle) * 0.065;
           const ny = py + Math.sin(angle) * 0.065;
           if (canWalk(nx, py)) px = nx;
           if (canWalk(px, ny)) py = ny;
           bob += 0.22;
         }
-        if (state.keys.down) {
+        if (Input.keys.down) {
           const nx = px - Math.cos(angle) * 0.065;
           const ny = py - Math.sin(angle) * 0.065;
           if (canWalk(nx, py)) px = nx;
@@ -4010,10 +4010,10 @@ const gameApi = (() => {
       if (overlay) overlay.classList.remove('active');
 
       state.mode = 'explore';
-      state.keys.up = false;
-      state.keys.down = false;
-      state.keys.left = false;
-      state.keys.right = false;
+      Input.keys.up = false;
+      Input.keys.down = false;
+      Input.keys.left = false;
+      Input.keys.right = false;
       Sound.beep();
       if (Sound.enabled) Sound.setBgm('explore');
     }
@@ -4031,10 +4031,10 @@ const gameApi = (() => {
     const currentSpeed = state.burritoActive ? BASE_PLAYER_SPEED * 1.1 : BASE_PLAYER_SPEED;
 
     let dx = 0, dy = 0;
-    if (state.keys.up) { dy = -currentSpeed; state.player.dir = 'up'; }
-    else if (state.keys.down) { dy = currentSpeed; state.player.dir = 'down'; }
-    else if (state.keys.left) { dx = -currentSpeed; state.player.dir = 'left'; }
-    else if (state.keys.right) { dx = currentSpeed; state.player.dir = 'right'; }
+    if (Input.keys.up) { dy = -currentSpeed; state.player.dir = 'up'; }
+    else if (Input.keys.down) { dy = currentSpeed; state.player.dir = 'down'; }
+    else if (Input.keys.left) { dx = -currentSpeed; state.player.dir = 'left'; }
+    else if (Input.keys.right) { dx = currentSpeed; state.player.dir = 'right'; }
 
     if (dx !== 0 || dy !== 0) {
       const nx = state.player.x + dx;
@@ -4056,7 +4056,7 @@ const gameApi = (() => {
             if (showerPromptCooldown === 0) {
               showerPromptCooldown = 60;
               Sound.error();
-              state.keys.down = false;
+              Input.keys.down = false;
               Dialogue.start([
                 {
                   speaker: getCast().heroUpper,
@@ -4164,93 +4164,23 @@ const gameApi = (() => {
     updateHUD();
   }
 
-  // Teclado
-  window.addEventListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
-    if (state.mode === 'doom') {
-      if (k === 'escape') {
-        e.preventDefault();
-        DoomGame.stop();
-      }
-      return; // Deixa o emulador js-dos receber todas as teclas reais do DOOM
-    }
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
-      if (state.mode !== 'contract') e.preventDefault();
-    }
-
-    if (state.mode === 'title' && (k === 'enter' || k === ' ' || k === 'z')) {
-      openCharSelectFromTitle();
-      return;
-    }
-
-    if (state.mode === 'charSelect') {
-      if (k === 'arrowleft' || k === 'a') selectCharCard('lucas');
-      else if (k === 'arrowright' || k === 'd') selectCharCard('helena');
-      else if (k === 'enter' || k === ' ' || k === 'z') confirmCharacterAndStart();
-      else if (k === 'escape' || k === 'x') {
-        Sound.beep();
-        document.getElementById('charSelectScreen').classList.remove('active');
-        document.getElementById('titleScreen').classList.add('active');
-        state.mode = 'title';
-      }
-      return;
-    }
-
-    if (k === 'arrowup' || k === 'w') state.keys.up = true;
-    if (k === 'arrowdown' || k === 's') state.keys.down = true;
-    if (k === 'arrowleft' || k === 'a') state.keys.left = true;
-    if (k === 'arrowright' || k === 'd') state.keys.right = true;
-
-    if (k === 'z' || k === 'enter' || k === ' ') {
-      if (state.mode === 'doom') DoomGame.shoot();
-      else interact();
-    }
-    if (k === 'x' || k === 'escape') {
-      if (state.mode === 'doom') DoomGame.stop();
-      else if (state.mode === 'minigame') closeMinigame();
-    }
-  });
-
-  window.addEventListener('keyup', (e) => {
-    const k = e.key.toLowerCase();
-    if (k === 'arrowup' || k === 'w') state.keys.up = false;
-    if (k === 'arrowdown' || k === 's') state.keys.down = false;
-    if (k === 'arrowleft' || k === 'a') state.keys.left = false;
-    if (k === 'arrowright' || k === 'd') state.keys.right = false;
-  });
-
-  // D-Pad na Tela (Mouse + Touch)
-  const DOOM_DIR_KEYS = { up: 38, down: 40, left: 37, right: 39 };
-  document.querySelectorAll('.dpad-btn').forEach(btn => {
-    const dir = btn.dataset.dir;
-    const press = (e) => {
-      e.preventDefault();
-      btn.classList.add('pressed');
-      if (state.mode === 'charSelect') {
-        if (dir === 'left') selectCharCard('lucas');
-        if (dir === 'right') selectCharCard('helena');
-        return;
-      }
-      if (state.mode === 'doom') {
-        DoomGame.sendKey(DOOM_DIR_KEYS[dir], true);
-        return;
-      }
-      state.keys[dir] = true;
-    };
-    const release = (e) => {
-      e.preventDefault();
-      state.keys[dir] = false;
-      btn.classList.remove('pressed');
-      if (state.mode === 'doom') {
-        DoomGame.sendKey(DOOM_DIR_KEYS[dir], false);
-      }
-    };
-    btn.addEventListener('mousedown', press);
-    btn.addEventListener('mouseup', release);
-    btn.addEventListener('mouseleave', release);
-    btn.addEventListener('touchstart', press, { passive: false });
-    btn.addEventListener('touchend', release, { passive: false });
-    btn.addEventListener('touchcancel', release, { passive: false });
+  const Input = new InputSystem({
+    getMode: () => state.mode,
+    startCharacterSelection: openCharSelectFromTitle,
+    selectCharacter: selectCharCard,
+    confirmCharacter: confirmCharacterAndStart,
+    cancelCharacterSelection: () => {
+      Sound.beep();
+      document.getElementById('charSelectScreen').classList.remove('active');
+      document.getElementById('titleScreen').classList.add('active');
+      state.mode = 'title';
+    },
+    interact,
+    closeMinigame,
+    stopDoom: () => DoomGame.stop(),
+    shootDoom: () => DoomGame.shoot(),
+    sendDoomKey: (keyCode, pressed) => DoomGame.sendKey(keyCode, pressed),
+    playBeep: () => Sound.beep()
   });
 
   // Botões GBA e UI
