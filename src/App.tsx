@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
 import { SpriteCanvas } from './components/canvas/SpriteCanvas';
+import { HpCard } from './components/battle/HpCard';
 
 function Hud() {
   return (
@@ -179,18 +180,14 @@ function BattleOverlay() {
           </span>
         </div>
         <div className="battle-row-top">
-          <div className="hp-card">
-            <div className="hp-card-head">
-              <span id="bossNameLabel">FALCÃO &amp; ALYSSON</span>
-              <span>Nv.25</span>
-            </div>
-            <div className="hp-bar-outer">
-              <div className="hp-bar-inner" id="bossHpBar" />
-            </div>
-            <div className="hp-numbers" id="bossHpText">
-              140 / 140
-            </div>
-          </div>
+          <HpCard
+            character="FALCÃO & ALYSSON"
+            characterId="bossNameLabel"
+            level="Nv.25"
+            barId="bossHpBar"
+            textId="bossHpText"
+            initialHp="140 / 140"
+          />
           <div className="sprite-stage">
             <SpriteCanvas
               id="bossSpriteCanvas"
@@ -211,18 +208,13 @@ function BattleOverlay() {
             />
             <div className="sprite-platform" />
           </div>
-          <div className="hp-card">
-            <div className="hp-card-head">
-              <span>HELENA</span>
-              <span>Nv.20</span>
-            </div>
-            <div className="hp-bar-outer">
-              <div className="hp-bar-inner" id="playerHpBar" />
-            </div>
-            <div className="hp-numbers" id="playerHpText">
-              100 / 100
-            </div>
-          </div>
+          <HpCard
+            character="HELENA"
+            level="Nv.20"
+            barId="playerHpBar"
+            textId="playerHpText"
+            initialHp="100 / 100"
+          />
         </div>
         <div id="qteOverlay">
           <div style={{ fontSize: 10, color: '#fde047', textAlign: 'center' }}>
