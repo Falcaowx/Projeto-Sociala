@@ -1,4 +1,4 @@
-(() => {
+const gameApi = (() => {
   'use strict';
 
   const TILE = 32;
@@ -587,7 +587,7 @@
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,1,4,1,1,1,4,1,1,1,1,4,1,1,1],
+        [1,1,4,1,1,1,4,1,1,1,4,1,1,1,1],
         [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
         [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
         [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
@@ -597,18 +597,17 @@
       ],
       labels: [
         { text: '🏠 CASA', x: 2, y: 2.7, color: '#fde047' },
-        { text: '🌮 ARRIBA SR CARLOS', x: 6, y: 2.7, color: '#fb923c' },
-        { text: '🏫 EEEP JAIME ALENCAR', x: 11, y: 2.7, color: '#4ade80' }
+        { text: '🏫 EEEP JAIME ALENCAR', x: 11, y: 2.85, color: '#4ade80', bg: '#166534' }
       ],
       portals: [
         { x: 2, y: 3, to: 'house', tx: 3, ty: 8, dir: 'up' },
         { x: 6, y: 3, to: 'restaurant', tx: 7, ty: 8, dir: 'up' },
-        { x: 11, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
+        { x: 10, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
       ],
       entities: [
-        { id: 'gta_michael', type: 'gta', who: 'michael', x: 3, y: 5, char: 'michael' },
-        { id: 'gta_franklin', type: 'gta', who: 'franklin', x: 4, y: 5, char: 'franklin' },
-        { id: 'gta_trevor', type: 'gta', who: 'trevor', x: 5, y: 5, char: 'trevor' },
+        { id: 'gta_michael', type: 'gta', who: 'michael', x: 1, y: 5, char: 'michael' },
+        { id: 'gta_franklin', type: 'gta', who: 'franklin', x: 2, y: 5, char: 'franklin' },
+        { id: 'gta_trevor', type: 'gta', who: 'trevor', x: 3, y: 5, char: 'trevor' },
         { id: 'micael_jaquison', type: 'micael', x: 8, y: 8, char: 'micael' },
         {
           id: 'school_facade_sign',
@@ -2814,53 +2813,535 @@
   }
 
   function drawStreetFacade() {
-    // 1. Casa do Jogador (colunas 0..3, linhas 0..2)
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillRect(4, 12, 120, 84);
+    ctx.save();
+
+    const drawDoor = (x, y, width, height, barred = false) => {
+      ctx.fillStyle = '#2b211c';
+      ctx.fillRect(x - 3, y - 3, width + 6, height + 4);
+      if (barred) {
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = '#d1d5db';
+        ctx.fillRect(x + 3, y + 3, width - 6, height - 6);
+        ctx.fillStyle = '#475569';
+        for (let barX = x + 5; barX < x + width - 3; barX += 5) {
+          ctx.fillRect(barX, y + 4, 2, height - 8);
+        }
+        ctx.fillRect(x + 3, y + 2, width - 6, 2);
+      } else {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x, y, width, height);
+        ctx.fillStyle = '#a45a22';
+        ctx.fillRect(x + 4, y + 4, width - 8, height - 5);
+        ctx.fillStyle = '#d08a42';
+        ctx.fillRect(x + 5, y + 5, width - 10, 3);
+        ctx.fillStyle = '#5b2b11';
+        ctx.fillRect(x + width / 2 - 1, y + 5, 2, height - 7);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + width - 8, y + height / 2, 3, 3);
+      }
+    };
+
+    const drawHouseWindow = () => {
+      ctx.fillStyle = '#75452e';
+      ctx.fillRect(18, 40, 30, 31);
+      ctx.fillStyle = '#d1d5db';
+      ctx.fillRect(20, 42, 26, 25);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillRect(22, 44, 10, 21);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(34, 44, 10, 21);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(24, 45, 2, 11);
+      ctx.fillRect(36, 45, 2, 7);
+      ctx.fillStyle = '#8b5e3c';
+      ctx.fillRect(32, 42, 2, 25);
+      ctx.fillRect(20, 54, 26, 2);
+      ctx.fillRect(15, 69, 36, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(35, 64, 10, 7);
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(36, 65, 8, 4);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(39, 61, 2, 5);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(38, 60, 2, 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(41, 61, 2, 2);
+    };
+
+    const drawWindow = (x, y, width, height) => {
+      ctx.fillStyle = '#593a2c';
+      ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x, y, width, height);
+      ctx.fillStyle = '#25617a';
+      ctx.fillRect(x + 2, y + 2, width - 4, height - 4);
+      ctx.fillStyle = '#94a3b8';
+      for (let barX = x + 5; barX < x + width; barX += 7) {
+        ctx.fillRect(barX, y + 2, 2, height - 4);
+      }
+      ctx.fillRect(x + 2, y + height / 2, width - 4, 2);
+      ctx.fillStyle = '#4b2f22';
+      ctx.fillRect(x - 4, y + height, width + 8, 3);
+    };
+
+    // House facade, large paned window and warm porch light.
+    ctx.fillStyle = '#172033';
+    ctx.fillRect(1, 8, 128, 123);
+    ctx.fillStyle = '#fff2c8';
+    ctx.fillRect(5, 12, 120, 117);
     ctx.fillStyle = '#b45309';
-    ctx.fillRect(0, 4, 128, 18);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(18, 36, 26, 22);
-    ctx.strokeStyle = '#78350f';
-    ctx.strokeRect(18, 36, 26, 22);
+    ctx.fillRect(2, 10, 126, 17);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(5, 12, 120, 3);
+    drawHouseWindow();
+    ctx.fillStyle = '#443327';
+    ctx.fillRect(54, 99, 2, 7);
+    ctx.fillRect(52, 100, 6, 2);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(53, 102, 4, 5);
+    ctx.fillStyle = '#fff7b2';
+    ctx.fillRect(54, 103, 2, 2);
+    drawDoor(66, 99, 29, 32);
+    // Mailbox at the edge of the porch.
+    ctx.fillStyle = '#6b442c';
+    ctx.fillRect(110, 117, 2, 14);
+    ctx.fillStyle = '#263345';
+    ctx.fillRect(103, 112, 14, 8);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(105, 114, 10, 4);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(104, 111, 3, 2);
 
-    // 2. Restaurante "Arriba Sr Carlos" (colunas 4..8, linhas 0..2)
-    ctx.fillStyle = '#ffedd5';
-    ctx.fillRect(134, 10, 154, 86);
-    // Toldo listrado laranja/vermelho/amarelo
-    for (let sx = 132; sx < 288; sx += 16) {
-      ctx.fillStyle = ((sx / 16) % 2 === 0) ? '#dc2626' : '#facc15';
-      ctx.fillRect(sx, 6, 16, 16);
-    }
-    ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(148, 28, 126, 18);
+    // Restaurant facade, golden awning and sombrero.
+    ctx.fillStyle = '#172033';
+    ctx.fillRect(130, 8, 162, 124);
+    ctx.fillStyle = '#ffead7';
+    ctx.fillRect(134, 27, 154, 103);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(131, 11, 158, 17);
     ctx.fillStyle = '#fde047';
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('🌮 ARRIBA SR CARLOS', 211, 40);
+    ctx.fillRect(134, 13, 152, 3);
+    ctx.fillStyle = '#c58a27';
+    ctx.fillRect(131, 26, 158, 3);
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(190, 18, 44, 4);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(195, 13, 34, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(200, 8, 24, 6);
+    ctx.fillRect(205, 4, 14, 5);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(196, 16, 33, 2);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(200, 11, 25, 2);
 
-    // 3. Fachada da EEEP Jaime Alencar (colunas 9..14, linhas 0..2 - inspirada no seu JSON!)
-    // Edifício retangular branco com brises cinzas e bloco escuro "EDUCAÇÃO PROFISSIONAL"
-    ctx.fillStyle = '#F5F7FA';
-    ctx.fillRect(294, 6, 182, 90);
-    // Brises horizontais cinzas no topo
-    ctx.fillStyle = '#8C929A';
-    for (let by = 10; by <= 24; by += 5) {
-      ctx.fillRect(298, by, 174, 2);
-    }
-    // Bloco frontal escuro com letreiro "EDUCAÇÃO PROFISSIONAL"
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(326, 30, 138, 24);
-    ctx.fillStyle = '#F5F7FA';
+    // Layered sign with a pixel taco emblem.
+    ctx.fillStyle = '#512918';
+    ctx.fillRect(148, 32, 126, 24);
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(150, 34, 122, 20);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(153, 36, 116, 16);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(151.5, 35.5, 119, 17);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(155, 48);
+    ctx.lineTo(156, 42);
+    ctx.lineTo(161, 38);
+    ctx.lineTo(169, 38);
+    ctx.lineTo(174, 42);
+    ctx.lineTo(175, 48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(158, 40, 3, 2);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(164, 40, 3, 2);
+    ctx.fillStyle = '#fde047';
     ctx.font = 'bold 8px monospace';
-    ctx.fillText('EDUCAÇÃO PROFISSIONAL', 395, 45);
-    // Rampa vermelha vibrante e gradil verde escuro
-    ctx.fillStyle = '#C82333';
-    ctx.fillRect(344, 62, 46, 34);
-    ctx.fillStyle = '#1E7E34';
-    ctx.fillRect(294, 84, 52, 12);
-    ctx.fillRect(390, 84, 86, 12);
     ctx.textAlign = 'left';
+    ctx.fillText('ARRIBA SR CARLOS', 177, 47);
+
+    // Colorful papel picado across the restaurant frontage.
+    ctx.strokeStyle = '#78350f';
+    ctx.beginPath();
+    ctx.moveTo(136, 56);
+    ctx.quadraticCurveTo(211, 67, 286, 56);
+    ctx.stroke();
+    const bannerColors = ['#ec4899', '#f59e0b', '#22c55e', '#38bdf8', '#ec4899', '#f59e0b', '#22c55e', '#38bdf8'];
+    for (let i = 0; i < bannerColors.length; i++) {
+      const flagX = 140 + i * 19;
+      const flagY = 57 + Math.sin((i / (bannerColors.length - 1)) * Math.PI) * 7;
+      ctx.fillStyle = bannerColors[i];
+      ctx.fillRect(flagX, flagY, 12, 9);
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(flagX + 3, flagY + 2, 2, 2);
+      ctx.fillRect(flagX + 7, flagY + 5, 2, 2);
+      ctx.fillStyle = bannerColors[i];
+      ctx.beginPath();
+      ctx.moveTo(flagX, flagY + 8);
+      ctx.lineTo(flagX + 12, flagY + 8);
+      ctx.lineTo(flagX + 6, flagY + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Brick corners, barred windows and central wood entrance.
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(134, 78, 8, 5);
+    ctx.fillRect(138, 83, 8, 5);
+    ctx.fillRect(134, 88, 8, 5);
+    ctx.fillRect(280, 82, 8, 5);
+    ctx.fillRect(276, 87, 8, 5);
+    ctx.fillRect(280, 92, 8, 5);
+    drawWindow(148, 84, 28, 30);
+    drawWindow(246, 84, 28, 30);
+    ctx.fillStyle = '#8b451f';
+    for (let tileX = 188; tileX < 224; tileX += 7) {
+      ctx.fillRect(tileX, 83, 6, 12);
+      ctx.fillStyle = '#c36c2e';
+      ctx.fillRect(tileX + 1, 84, 4, 2);
+      ctx.fillStyle = '#8b451f';
+    }
+    drawDoor(193, 98, 29, 32);
+
+    // School: red-brick upper floor, white entry wing and broad glass frontage.
+    ctx.fillStyle = '#172033';
+    ctx.fillRect(291, 7, 186, 124);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(295, 10, 180, 119);
+    ctx.fillStyle = '#b94b30';
+    ctx.fillRect(323, 17, 152, 76);
+    ctx.fillStyle = '#7f3327';
+    for (let brickRow = 0; brickRow < 13; brickRow++) {
+      const brickY = 18 + brickRow * 6;
+      ctx.fillRect(323, brickY, 152, 1);
+      const offset = brickRow % 2 ? 8 : 0;
+      for (let brickX = 323 + offset; brickX < 475; brickX += 18) {
+        ctx.fillRect(brickX, brickY, 1, 6);
+      }
+    }
+
+    // Upper-story blue windows.
+    const drawSchoolGlass = (x, y, width, height, panes) => {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
+      ctx.fillStyle = '#164e63';
+      ctx.fillRect(x, y, width, height);
+      for (let pane = 0; pane < panes; pane++) {
+        const paneX = x + (width / panes) * pane;
+        ctx.fillStyle = pane % 2 ? '#7dd3fc' : '#38bdf8';
+        ctx.fillRect(paneX + 2, y + 2, width / panes - 4, height - 4);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(paneX, y, 2, height);
+      }
+      ctx.fillStyle = '#d1d5db';
+      ctx.fillRect(x + width - 2, y, 2, height);
+    };
+    drawSchoolGlass(345, 23, 43, 20, 2);
+    drawSchoolGlass(402, 33, 65, 18, 4);
+    drawSchoolGlass(345, 55, 43, 16, 2);
+
+    // Main professional-education marquee.
+    ctx.fillStyle = '#172033';
+    ctx.fillRect(326, 43, 138, 24);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(328, 45, 134, 20);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(330, 47, 130, 16);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeRect(328.5, 45.5, 133, 19);
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeRect(333, 50, 7, 9);
+    ctx.beginPath();
+    ctx.moveTo(336.5, 50);
+    ctx.lineTo(336.5, 59);
+    ctx.stroke();
+    ctx.fillRect(335, 53, 1, 1);
+    ctx.fillRect(338, 53, 1, 1);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('EDUCAÇÃO PROFISSIONAL', 397, 57);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(448, 50, 2, 9);
+    ctx.fillRect(445, 53, 8, 2);
+    ctx.fillRect(447, 51, 4, 6);
+
+    // White entrance wing and its projecting ESCOLA canopy.
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(292, 17, 27, 57);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(319, 18, 4, 77);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(294, 19, 3, 73);
+
+    // Lower-story windows and the EEEP green belt.
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(292, 113, 5, 49);
+    ctx.fillRect(338, 113, 5, 49);
+    ctx.fillStyle = '#d1d5db';
+    ctx.fillRect(294, 113, 2, 49);
+    ctx.fillRect(340, 113, 2, 49);
+    ctx.fillStyle = '#b94b30';
+    ctx.fillRect(323, 104, 152, 44);
+    ctx.fillStyle = '#7f3327';
+    for (let brickRow = 0; brickRow < 7; brickRow++) {
+      const brickY = 105 + brickRow * 6;
+      ctx.fillRect(323, brickY, 152, 1);
+      const offset = brickRow % 2 ? 8 : 0;
+      for (let brickX = 323 + offset; brickX < 475; brickX += 18) {
+        ctx.fillRect(brickX, brickY, 1, 6);
+      }
+    }
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(323, 88, 152, 16);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(323, 101, 152, 3);
+
+    drawSchoolGlass(384, 105, 25, 27, 2);
+    drawSchoolGlass(414, 105, 25, 27, 2);
+    drawSchoolGlass(444, 105, 28, 27, 3);
+
+    // Recessed entrance, metal gate and broad concrete steps.
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(350, 98, 32, 34);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(353, 101, 26, 31);
+    drawDoor(354, 101, 24, 30, true);
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(294, 113);
+    ctx.lineTo(350, 113);
+    ctx.lineTo(350, 161);
+    ctx.lineTo(294, 161);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(298, 118, 48, 5);
+    ctx.fillRect(298, 128, 48, 5);
+    ctx.fillRect(298, 138, 48, 5);
+    ctx.fillRect(298, 148, 48, 5);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(292, 113, 4, 49);
+    ctx.fillRect(350, 113, 4, 49);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(294, 159, 61, 3);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(268, 98, 83, 16);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(268, 111, 83, 3);
+    ctx.fillStyle = '#2563a6';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ESCOLA', 309, 109);
+
+    ctx.restore();
+  }
+
+  function drawStreetDecor() {
+    ctx.save();
+
+    const drawFlower = (x, y, color) => {
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(x, y + 2, 2, 4);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - 1, y, 4, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x, y + 1, 2, 1);
+    };
+
+    const drawPlanter = (x, y, width) => {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x, y, width, 16);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x + 2, y + 3, width - 4, 10);
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(x + 4, y + 3, width - 8, 3);
+      for (let flowerX = x + 7; flowerX < x + width - 4; flowerX += 9) {
+        drawFlower(flowerX, y + 4 + flowerX % 2, ['#f472b6', '#facc15', '#fb7185'][Math.floor(flowerX / 9) % 3]);
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(x, y + 14, width, 2);
+    };
+
+    const drawFlag = (x, kind) => {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(x, 104, 2, 48);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x, 104, 1, 46);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 1, 102, 4, 3);
+      if (kind === 'br') {
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(x + 2, 107, 22, 14);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(x + 5, 114);
+        ctx.lineTo(x + 13, 108);
+        ctx.lineTo(x + 21, 114);
+        ctx.lineTo(x + 13, 120);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#2563eb';
+        ctx.beginPath();
+        ctx.arc(x + 13, 114, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(x + 2, 107, 7, 14);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + 9, 107, 7, 14);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(x + 16, 107, 8, 14);
+        ctx.fillRect(x + 11, 112, 3, 4);
+      }
+    };
+
+    const drawUmbrella = (cx, cy, colors) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 35, 21, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cx - 1, cy + 1, 3, 38);
+      for (let panel = 0; panel < colors.length; panel++) {
+        const start = Math.PI + (panel * Math.PI) / colors.length;
+        const end = Math.PI + ((panel + 1) * Math.PI) / colors.length;
+        ctx.fillStyle = colors[panel];
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, 19, start, end);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(cx - 2, cy - 1, 4, 3);
+    };
+
+    const drawTable = (cx, y) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.fillRect(cx - 17, y + 17, 34, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cx - 2, y + 5, 4, 13);
+      ctx.fillStyle = '#5b341f';
+      ctx.fillRect(cx - 15, y + 2, 30, 8);
+      ctx.fillStyle = '#a45a22';
+      ctx.fillRect(cx - 14, y + 2, 28, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(cx - 8, y + 3, 5, 3);
+      ctx.fillRect(cx + 4, y + 3, 5, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(cx - 7, y + 4, 2, 1);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(cx + 5, y + 4, 2, 1);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cx - 20, y + 8, 5, 10);
+      ctx.fillRect(cx + 15, y + 8, 5, 10);
+      ctx.fillRect(cx - 21, y + 8, 7, 2);
+      ctx.fillRect(cx + 14, y + 8, 7, 2);
+    };
+
+    const drawFence = (x, width) => {
+      ctx.fillStyle = '#5b341f';
+      // Side returns close in each patio while leaving a small entrance in front.
+      ctx.fillRect(x + 1, 148, 3, 32);
+      ctx.fillRect(x + width - 4, 148, 3, 32);
+      for (let sideY = 150; sideY < 180; sideY += 9) {
+        ctx.fillRect(x, sideY, 8, 3);
+        ctx.fillRect(x + width - 8, sideY, 8, 3);
+      }
+      const gateStart = x + Math.floor((width - 12) / 2);
+      ctx.fillRect(x, 179, gateStart - x, 3);
+      ctx.fillRect(gateStart + 12, 179, x + width - gateStart - 12, 3);
+      ctx.fillRect(x, 188, gateStart - x, 3);
+      ctx.fillRect(gateStart + 12, 188, x + width - gateStart - 12, 3);
+      for (let postX = x + 2; postX < x + width; postX += 8) {
+        if (postX > gateStart - 2 && postX < gateStart + 14) continue;
+        ctx.fillRect(postX, 176, 3, 16);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(postX, 177, 2, 2);
+        ctx.fillStyle = '#5b341f';
+      }
+    };
+
+    const drawPot = (x, y, cactus = false) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillRect(x - 2, y + 14, 17, 3);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(x, y + 7, 13, 8);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(x + 1, y + 7, 11, 2);
+      if (cactus) {
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(x + 5, y - 2, 4, 10);
+        ctx.fillRect(x + 2, y + 1, 3, 3);
+        ctx.fillRect(x + 9, y + 2, 3, 3);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(x + 6, y, 1, 5);
+      } else {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(x + 5, y + 2, 3, 6);
+        ctx.fillRect(x + 2, y + 4, 3, 2);
+        ctx.fillRect(x + 8, y + 3, 3, 2);
+      }
+    };
+
+    // Two outdoor dining spots, with striped parasols and timber fencing.
+    drawUmbrella(160, 125, ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#ef4444', '#facc15']);
+    drawUmbrella(260, 128, ['#ef4444', '#f8fafc', '#ef4444', '#f8fafc', '#ef4444', '#f8fafc']);
+    drawTable(164, 146);
+    drawTable(260, 162);
+    drawPot(181, 149, true);
+    drawPot(226, 165, true);
+    drawFence(132, 59);
+    drawFence(238, 50);
+    drawPixelChar(ctx, 142, 131, 23, 'david', 'down', 0);
+    drawPixelChar(ctx, 172, 137, 23, 'npc', 'down', 0);
+    drawPixelChar(ctx, 244, 145, 23, 'npc', 'down', 0);
+
+    // Flower beds, flag poles and facade planters for the school.
+    drawPlanter(390, 148, 85);
+    drawFlag(395, 'br');
+    drawFlag(446, 'ce');
+
+    // Asphalt cracks and storm drains.
+    const drawCrack = (x, y, size) => {
+      ctx.fillStyle = '#18212d';
+      ctx.fillRect(x, y, size, 1);
+      ctx.fillRect(x + size - 2, y - 3, 1, 4);
+      ctx.fillRect(x + Math.floor(size / 2), y + 1, 1, 4);
+      ctx.fillRect(x - 4, y - 3, 4, 1);
+      ctx.fillStyle = '#556170';
+      ctx.fillRect(x + 1, y - 1, Math.max(2, size - 3), 1);
+    };
+    const drawDrain = (x, y) => {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(x, y, 23, 10);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(x + 2, y + 2, 19, 6);
+      ctx.fillStyle = '#1e293b';
+      for (let slotX = x + 4; slotX < x + 20; slotX += 4) {
+        ctx.fillRect(slotX, y + 3, 2, 4);
+      }
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x + 2, y + 1, 19, 1);
+    };
+    drawCrack(119, 207, 10);
+    drawCrack(330, 207, 9);
+    drawCrack(14, 241, 11);
+    drawCrack(312, 239, 8);
+    drawCrack(197, 278, 9);
+    drawCrack(456, 282, 7);
+    drawDrain(420, 194);
+    drawDrain(70, 246);
+
+    ctx.restore();
   }
 
   function drawSchoolInteriorProps(theme) {
@@ -3113,14 +3594,32 @@
     } else if (tile === 8) {
       ctx.fillStyle = '#78350f';
       ctx.fillRect(x + 10, y + 18, 12, 14);
+      ctx.fillStyle = '#5b341f';
+      ctx.fillRect(x + 12, y + 20, 3, 10);
+      ctx.fillStyle = '#14532d';
+      ctx.beginPath();
+      ctx.arc(x + TILE / 2, y + 12, 15, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#15803d';
       ctx.beginPath();
-      ctx.arc(x + TILE / 2, y + 12, 14, 0, Math.PI * 2);
+      ctx.arc(x + TILE / 2, y + 10, 12, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#22c55e';
       ctx.beginPath();
-      ctx.arc(x + TILE / 2 - 4, y + 10, 8, 0, Math.PI * 2);
+      ctx.arc(x + TILE / 2 - 4, y + 8, 8, 0, Math.PI * 2);
+      ctx.arc(x + TILE / 2 + 5, y + 12, 7, 0, Math.PI * 2);
       ctx.fill();
+      if (theme === 'street') {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(x + 8, y + 9, 3, 2);
+        ctx.fillRect(x + 21, y + 6, 3, 2);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(x + 5, y + 29, 2, 2);
+        ctx.fillRect(x + 25, y + 30, 2, 2);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + 7, y + 31, 2, 1);
+        ctx.fillRect(x + 23, y + 28, 2, 1);
+      }
     }
   }
 
@@ -3323,6 +3822,7 @@
       drawHouseDecorations();
     } else if (map.theme === 'street') {
       drawStreetFacade();
+      drawStreetDecor();
     } else if (['courtyard', 'corridor', 'corridor2f', 'cafeteria'].includes(map.theme)) {
       drawSchoolInteriorProps(map.theme);
     } else if (['dev', 'manut', 'adm', 'redes'].includes(map.theme)) {
@@ -3399,7 +3899,7 @@
 
     if (map.labels) {
       map.labels.forEach(lbl => {
-        drawFloatingTag(lbl.x * TILE + 16, lbl.y * TILE, lbl.text, '#0f172a', lbl.color);
+        drawFloatingTag(lbl.x * TILE + 16, lbl.y * TILE, lbl.text, lbl.bg || '#0f172a', lbl.color);
       });
     }
   }
@@ -4082,4 +4582,8 @@
   } else {
     initGame();
   }
+
+  return { MAPS, drawTile, drawStreetFacade, drawPixelChar, drawFloatingTag };
 })();
+
+export const { MAPS, drawTile, drawStreetFacade, drawPixelChar, drawFloatingTag } = gameApi;
