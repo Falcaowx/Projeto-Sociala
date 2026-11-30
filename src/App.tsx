@@ -4,6 +4,7 @@ import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 import { HpCard } from './components/battle/HpCard';
 import { Hud } from './components/hud/Hud';
 import { DialogueOverlay } from './components/dialogue/DialogueOverlay';
+import { MinigameOverlay } from './components/minigame/MinigameOverlay';
 
 function TitleScreen() {
   return (
@@ -94,26 +95,6 @@ function CharSelectOverlay() {
         ▶ CONFIRMAR ESCOLHA
       </button>
       <div className="blink-text">TOQUE NO CARD OU USE ◀ ▶ + BOTÃO A</div>
-    </div>
-  );
-}
-
-function MinigameOverlay() {
-  return (
-    <div className="overlay-screen" id="minigameOverlay">
-      <div className="mg-header">
-        <div className="mg-title" id="mgTitle">
-          MISSÃO
-        </div>
-        <div className="mg-status" id="mgStatus">
-          Etapa 1/3
-        </div>
-        <button className="hud-btn" id="mgExitBtn">
-          ✖ SAIR
-        </button>
-      </div>
-      <div className="mg-body" id="mgBody" />
-      <div className="mg-feedback" id="mgFeedback" />
     </div>
   );
 }
