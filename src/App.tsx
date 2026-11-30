@@ -5,10 +5,10 @@ function Hud() {
     <div className="hud-bar">
       <div className="hud-location">
         <div className="hud-area-name" id="hudAreaName">
-          EEEP JAIME ALENCAR
+          QUARTO — CASA DO PROTAGONISTA
         </div>
         <div className="hud-objective" id="hudObjective">
-          Fale com a Helena no pátio!
+          Tome um banho no banheiro antes de sair!
         </div>
       </div>
       <div className="hud-right">
@@ -47,6 +47,14 @@ function Hud() {
         </div>
         <button
           className="hud-btn"
+          id="btnBurrito"
+          style={{ display: 'none' }}
+          title="Comer Super Burrito Californiano (+1.1x Velocidade)"
+        >
+          🌯 BURRITO
+        </button>
+        <button
+          className="hud-btn"
           id="btnSaveGame"
           title="Salvar Progresso (Auto-save ativo)"
         >
@@ -75,18 +83,9 @@ function TitleScreen() {
           <br />
           JAIME ALENCAR
         </h1>
-        <p>De aluno da Escola Johnson a futuro Dev!</p>
+        <p>De casa até a EEEP Jaime Alencar de Oliveira!</p>
       </div>
       <div className="title-chars">
-        <div className="title-char-card">
-          <canvas
-            id="titleHelena"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
-          <span>ESTUDANTE HELENA</span>
-        </div>
         <div className="title-char-card">
           <canvas
             id="titleLucas"
@@ -94,7 +93,16 @@ function TitleScreen() {
             height={48}
             className="battle-sprite-canvas"
           />
-          <span>GUIA LUCAS</span>
+          <span>LUCAS</span>
+        </div>
+        <div className="title-char-card">
+          <canvas
+            id="titleHelena"
+            width={48}
+            height={48}
+            className="battle-sprite-canvas"
+          />
+          <span>HELENA</span>
         </div>
       </div>
       <div
@@ -122,6 +130,60 @@ function TitleScreen() {
   );
 }
 
+function CharSelectOverlay() {
+  return (
+    <div className="overlay-screen" id="charSelectScreen">
+      <div className="title-badge">SELEÇÃO DE PERSONAGEM</div>
+      <div className="title-logo">
+        <h1 style={{ fontSize: '15px', marginBottom: 4 }}>QUEM VAI JOGAR?</h1>
+        <p>O outro personagem será seu Guia na escola!</p>
+      </div>
+      <div className="title-chars" style={{ gap: 16, margin: '6px 0' }}>
+        <div
+          className="title-char-card"
+          id="cardSelectLucas"
+          style={{
+            cursor: 'pointer',
+            border: '2px solid #facc15',
+            padding: '8px 12px'
+          }}
+        >
+          <canvas
+            id="selectLucasCanvas"
+            width={48}
+            height={48}
+            className="battle-sprite-canvas"
+          />
+          <span>JOGAR COM LUCAS</span>
+          <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Helena</small>
+        </div>
+        <div
+          className="title-char-card"
+          id="cardSelectHelena"
+          style={{
+            cursor: 'pointer',
+            border: '2px solid transparent',
+            padding: '8px 12px'
+          }}
+        >
+          <canvas
+            id="selectHelenaCanvas"
+            width={48}
+            height={48}
+            className="battle-sprite-canvas"
+          />
+          <span>JOGAR COM HELENA</span>
+          <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Lucas</small>
+        </div>
+      </div>
+      <button className="btn-pixel green" id="btnConfirmChar">
+        ▶ CONFIRMAR ESCOLHA
+      </button>
+      <div className="blink-text">TOQUE NO CARD OU USE ◀ ▶ + BOTÃO A</div>
+    </div>
+  );
+}
+
 function DialogueOverlay() {
   return (
     <div id="dialogueOverlay">
@@ -136,7 +198,7 @@ function DialogueOverlay() {
         </div>
         <div className="dialogue-content">
           <div className="dialogue-speaker" id="dialogueSpeaker">
-            HELENA
+            GUIA
           </div>
           <div className="dialogue-text" id="dialogueText" />
         </div>
@@ -211,7 +273,7 @@ function BattleOverlay() {
           </div>
           <div className="hp-card">
             <div className="hp-card-head">
-              <span>HELENA</span>
+              <span id="playerNameLabel">LUCAS</span>
               <span>Nv.20</span>
             </div>
             <div className="hp-bar-outer">
@@ -257,13 +319,12 @@ function ContractOverlay() {
             CURSO TÉCNICO EM DESENVOLVIMENTO DE SISTEMAS
           </h2>
         </div>
-        <div className="contract-text">
-          Eu, <strong>Helena</strong>, estudante vindícola que vem de outra
-          escola para conhecer os cursos da{' '}
-          <strong>EEEP Jaime Alencar de Oliveira</strong>, declaro que conheci
-          com sucesso todas as 4 áreas do curso de Desenvolvimento de Sistemas,
-          sob a orientação do guia <strong>Lucas Ferreira</strong>, e confirmo
-          minha matrícula para esta nova jornada!
+        <div className="contract-text" id="contractBodyText">
+          Eu, <strong>Lucas Ferreira</strong>, estudante visitante que veio
+          conhecer os cursos da <strong>EEEP Jaime Alencar de Oliveira</strong>,
+          declaro que concluí todas as 4 áreas do curso de Desenvolvimento de
+          Sistemas sob a orientação de <strong>Helena</strong>, e confirmo minha
+          matrícula!
         </div>
         <div className="contract-stamps">
           <span className="stamp-chip">💻 Código ✓</span>
@@ -272,7 +333,9 @@ function ContractOverlay() {
           <span className="stamp-chip">🌐 Conexão ✓</span>
         </div>
         <div className="signature-box">
-          <label>ASSINE ABAIXO COM O MOUSE OU DEDO (HELENA):</label>
+          <label id="contractSignLabel">
+            ASSINE ABAIXO COM O MOUSE OU DEDO (LUCAS):
+          </label>
           <canvas id="signatureCanvas" width={460} height={82} />
         </div>
         <div
@@ -301,34 +364,100 @@ function ContractOverlay() {
   );
 }
 
+function DoomOverlay() {
+  return (
+    <div className="overlay-screen" id="doomOverlay" style={{ background: '#09090b', padding: 0 }}>
+      <div
+        className="mg-header"
+        style={{
+          background: '#450a0a',
+          borderBottom: '2px solid #dc2626',
+          padding: '4px 8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          zIndex: 5
+        }}
+      >
+        <div className="mg-title" style={{ color: '#facc15', fontSize: 10 }}>
+          🔥 DOOM (1993) — MS-DOS EMULATOR
+        </div>
+        <div id="doomStats" style={{ color: '#fca5a5', fontSize: 8 }}>
+          CARREGANDO JS-DOS...
+        </div>
+        <button
+          className="hud-btn"
+          id="btnExitDoom"
+          style={{ background: '#dc2626', color: '#fff', borderColor: '#fde047' }}
+        >
+          ✖ PARAR DOOM
+        </button>
+      </div>
+      <div
+        id="jsdosViewport"
+        style={{
+          position: 'relative',
+          flex: 1,
+          width: '100%',
+          height: '100%',
+          background: '#000',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}
+      >
+        <div
+          id="jsdosContainer"
+          style={{ width: '100%', height: '100%' }}
+        />
+      </div>
+      <div
+        style={{
+          background: '#18181b',
+          color: '#a1a1aa',
+          fontSize: 8,
+          textAlign: 'center',
+          padding: '3px 6px',
+          borderTop: '1px solid #3f3f46'
+        }}
+      >
+        PC: SETAS MOVER • CTRL ATIRAR • ESPAÇO ABRIR PORTAS • ESC SAIR | CELULAR: D-PAD + A (TIRO)
+      </div>
+    </div>
+  );
+}
+
 function HallOfFameOverlay() {
   return (
     <div className="overlay-screen" id="hallOfFameOverlay">
       <div className="title-badge">
         ★ HALL DA FAMA — EEEP JAIME ALENCAR DE OLIVEIRA ★
       </div>
-      <div className="hof-title">PARABÉNS, HELENA!</div>
+      <div className="hof-title" id="hofTitle">
+        PARABÉNS, LUCAS!
+      </div>
       <div className="title-chars">
         <div className="title-char-card">
           <canvas
-            id="hofHelena"
+            id="hofHeroCanvas"
             width={56}
             height={56}
             className="battle-sprite-canvas"
           />
-          <span>NOVA ALUNA DS</span>
+          <span id="hofHeroRole">NOVO ALUNO DS</span>
         </div>
         <div className="title-char-card">
           <canvas
-            id="hofLucas"
+            id="hofGuideCanvas"
             width={56}
             height={56}
             className="battle-sprite-canvas"
           />
-          <span>GUIA LUCAS</span>
+          <span id="hofGuideRole">GUIA HELENA</span>
         </div>
       </div>
-      <div className="hof-subtitle">
+      <div className="hof-subtitle" id="hofSubtitle">
         Você conquistou as 4 Insígnias, venceu todos os chefes e assinou seu
         contrato! Bem-vindo ao curso de Desenvolvimento de Sistemas!
       </div>
@@ -385,7 +514,7 @@ function GameControls() {
         <div className="gba-brand">JAIME ALENCAR ADVANCE SP</div>
         <div className="pill-controls">
           <button className="pill-btn" id="btnGuide">
-            💬 GUIA LUCAS
+            💬 GUIA HELENA
           </button>
         </div>
       </div>
@@ -414,10 +543,12 @@ export default function App() {
           <canvas id="gameCanvas" width={480} height={320} />
           <div className="fade-overlay" id="fadeOverlay" />
           <TitleScreen />
+          <CharSelectOverlay />
           <DialogueOverlay />
           <MinigameOverlay />
           <BattleOverlay />
           <ContractOverlay />
+          <DoomOverlay />
           <HallOfFameOverlay />
         </div>
       </div>

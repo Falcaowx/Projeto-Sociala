@@ -4,7 +4,7 @@
   const TILE = 32;
   const COLS = 15;
   const ROWS = 10;
-  const PLAYER_SPEED = 2.4;
+  const BASE_PLAYER_SPEED = 2.4;
   const CANVAS_WIDTH = 480;
   const CANVAS_HEIGHT = 320;
 
@@ -40,11 +40,53 @@
         osc.stop(this.ctx.currentTime + delay + dur);
       } catch (e) {}
     },
+    sweep(f1, f2, dur = 0.25, type = 'sawtooth', vol = 0.07, delay = 0) {
+      if (!this.enabled) return;
+      this.init();
+      if (!this.ctx) return;
+      try {
+        const t0 = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f1, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t0 + dur);
+        gain.gain.setValueAtTime(vol, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur);
+      } catch (e) {}
+    },
     beep() { this.tone(660, 0.06, 'square', 0.05); },
     select() { this.tone(880, 0.07, 'square', 0.05); },
     door() {
       this.tone(320, 0.07, 'triangle', 0.07, 0);
       this.tone(480, 0.09, 'triangle', 0.07, 0.07);
+    },
+    rooster() {
+      // Cacarejo 8-bit de galo ("có-co-ro-cóóó!")
+      this.sweep(520, 660, 0.09, 'sawtooth', 0.08, 0.00);
+      this.sweep(620, 740, 0.09, 'sawtooth', 0.08, 0.12);
+      this.sweep(580, 780, 0.09, 'sawtooth', 0.08, 0.24);
+      this.sweep(880, 620, 0.42, 'sawtooth', 0.09, 0.36);
+    },
+    shower() {
+      for (let i = 0; i < 8; i++) {
+        const f = 900 + Math.random() * 700;
+        this.tone(f, 0.08, 'triangle', 0.05, i * 0.08);
+      }
+      this.heal();
+    },
+    eat() {
+      this.tone(380, 0.07, 'square', 0.07, 0);
+      this.tone(520, 0.07, 'square', 0.07, 0.08);
+      this.tone(780, 0.14, 'triangle', 0.09, 0.16);
+    },
+    shot() {
+      this.sweep(340, 65, 0.16, 'sawtooth', 0.11, 0);
+      this.tone(120, 0.12, 'square', 0.09, 0.02);
     },
     hit() {
       this.tone(180, 0.09, 'sawtooth', 0.08, 0);
@@ -143,13 +185,18 @@
      SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
   ========================================================================== */
   const Storage = {
-    KEY: 'jornada_ds_v1_save',
+    KEY: 'jornada_ds_v2_save',
     save() {
       try {
         const data = {
+          playerChar: state.playerChar,
           progress: state.progress,
           contractSigned: state.contractSigned,
           introSeen: state.introSeen,
+          schoolIntroSeen: state.schoolIntroSeen,
+          showered: state.showered,
+          hasBurrito: state.hasBurrito,
+          burritoActive: state.burritoActive,
           currentMap: state.currentMap,
           player: {
             x: Math.round(state.player.x),
@@ -175,9 +222,16 @@
         const data = JSON.parse(raw);
         if (!data || !data.progress) return false;
 
+        if (data.playerChar === 'lucas' || data.playerChar === 'helena') {
+          state.playerChar = data.playerChar;
+        }
         state.progress = data.progress;
         state.contractSigned = !!data.contractSigned;
         state.introSeen = !!data.introSeen;
+        state.schoolIntroSeen = !!data.schoolIntroSeen;
+        state.showered = !!data.showered;
+        state.hasBurrito = !!data.hasBurrito;
+        state.burritoActive = !!data.burritoActive;
         if (data.currentMap && MAPS[data.currentMap]) {
           state.currentMap = data.currentMap;
         }
@@ -188,6 +242,7 @@
           state.player.hp = data.player.hp ?? 100;
           state.player.maxHp = data.player.maxHp ?? 100;
         }
+        syncCharacterUI();
         return true;
       } catch (e) {
         console.warn('Erro ao carregar do localStorage:', e);
@@ -219,19 +274,24 @@
   }
 
   /* ==========================================================================
-     2. ESTADO GLOBAL DO JOGO
+     2. ESTADO GLOBAL DO JOGO E ELENCO DINÂMICO
   ========================================================================== */
   const state = {
-    mode: 'title', // title | explore | dialogue | minigame | battle | contract | hof
-    currentMap: 'courtyard',
+    mode: 'title', // title | charSelect | explore | dialogue | minigame | battle | contract | hof
+    playerChar: 'lucas', // 'lucas' | 'helena'
+    currentMap: 'house',
     introSeen: false,
+    schoolIntroSeen: false,
+    showered: false,
+    hasBurrito: false,
+    burritoActive: false,
     contractSigned: false,
     player: {
-      x: 7 * TILE,
-      y: 7 * TILE,
+      x: 3 * TILE + 5,
+      y: 3 * TILE + 5,
       w: 22,
       h: 22,
-      dir: 'up',
+      dir: 'down',
       frame: 0,
       stepTimer: 0,
       hp: 100,
@@ -246,12 +306,52 @@
     keys: { up: false, down: false, left: false, right: false }
   };
 
+  function getCast() {
+    if (state.playerChar === 'lucas') {
+      return {
+        heroKey: 'lucas',
+        heroName: 'Lucas',
+        heroFullName: 'Lucas Ferreira',
+        heroUpper: 'LUCAS',
+        heroRoleLabel: 'NOVO ALUNO DS',
+        studentWord: 'aluno',
+        welcomeWord: 'Bem-vindo',
+        guideKey: 'helena',
+        guideName: 'Helena',
+        guideFullName: 'Helena',
+        guideUpper: 'HELENA',
+        guidePrep: 'com a Helena'
+      };
+    }
+    return {
+      heroKey: 'helena',
+      heroName: 'Helena',
+      heroFullName: 'Helena',
+      heroUpper: 'HELENA',
+      heroRoleLabel: 'NOVA ALUNA DS',
+      studentWord: 'aluna',
+      welcomeWord: 'Bem-vinda',
+      guideKey: 'lucas',
+      guideName: 'Lucas',
+      guideFullName: 'Lucas Ferreira',
+      guideUpper: 'LUCAS',
+      guidePrep: 'com o Lucas'
+    };
+  }
+
   const AREA_INFO = {
-    courtyard: { name: 'PÁTIO — JAIME ALENCAR', color: '#16a34a' },
-    dev: { name: 'LAB. DESENVOLVIMENTO', color: '#2563eb', badge: 'Insígnia do Código', bosses: 'Falcão & Alysson Gabriel' },
-    manut: { name: 'OFICINA DE MANUTENÇÃO', color: '#ea580c', badge: 'Insígnia do Hardware', bosses: 'Igor & Leôncio' },
-    adm: { name: 'SALA DE ADMINISTRAÇÃO', color: '#ca8a04', badge: 'Insígnia da Gestão', bosses: 'Maryanne & Wendila' },
-    redes: { name: 'CENTRAL DE REDES', color: '#7c3aed', badge: 'Insígnia da Conexão', bosses: 'Dudu & Alisson Coelho' }
+    house: { name: 'CASA — QUARTO INDIE & BANHEIRO', color: '#8b5cf6' },
+    street: { name: 'RUA — CAMINHO PARA A EEEP', color: '#0284c7' },
+    restaurant: { name: 'RESTAURANTE ARRIBA SR CARLOS', color: '#ea580c' },
+    courtyard: { name: 'PÁTIO CENTRAL — EEEP JAIME ALENCAR', color: '#16a34a' },
+    corridor_1f: { name: 'CORREDOR TÉRREO — ALA DE SALAS', color: '#0f766e' },
+    corridor_2f: { name: '2º ANDAR — CORREDOR DOS LABS', color: '#1d4ed8' },
+    cafeteria: { name: 'REFEITÓRIO & ÁREA DE CONVIVÊNCIA', color: '#d97706' },
+    library: { name: 'BIBLIOTECA & SALA DE ESTUDOS', color: '#7c3aed' },
+    dev: { name: 'LAB. DESENVOLVIMENTO (2º ANDAR)', color: '#2563eb', badge: 'Insígnia do Código', bosses: 'Falcão & Alysson Gabriel' },
+    manut: { name: 'OFICINA DE MANUTENÇÃO (TÉRREO)', color: '#ea580c', badge: 'Insígnia do Hardware', bosses: 'Igor & Leôncio' },
+    adm: { name: 'SALA DE ADMINISTRAÇÃO (TÉRREO)', color: '#ca8a04', badge: 'Insígnia da Gestão', bosses: 'Maryanne & Wendila' },
+    redes: { name: 'CENTRAL DE REDES (2º ANDAR)', color: '#7c3aed', badge: 'Insígnia da Conexão', bosses: 'Dudu & Alisson Coelho' }
   };
 
   /* ==========================================================================
@@ -260,6 +360,15 @@
   const CHAR_PALETTES = {
     helena: { hair: '#7c2d12', cap: '#facc15', skin: '#f6d2a8', shirt: '#ec4899', pants: '#312e81', accent: '#fde047' },
     lucas: { hair: '#1e1b4b', cap: '#dc2626', skin: '#f5cfa0', shirt: '#2563eb', pants: '#1e293b', accent: '#ffffff' },
+    // Trio GTA V
+    michael: { hair: '#334155', cap: '#475569', skin: '#f2c89c', shirt: '#1e293b', pants: '#0f172a', accent: '#94a3b8' },
+    franklin: { hair: '#09090b', cap: '#16a34a', skin: '#7c4a2d', shirt: '#f8fafc', pants: '#1e3a8a', accent: '#22c55e' },
+    trevor: { hair: '#78350f', cap: '#991b1b', skin: '#e6b88a', shirt: '#d6d3d1', pants: '#44403c', accent: '#dc2626' },
+    // David (Arriba Sr Carlos - cabelos loiros e olhos verdes)
+    david: { hair: '#facc15', cap: '#ea580c', skin: '#f8d5b0', shirt: '#f97316', pants: '#1e293b', accent: '#fde047', eye: '#16a34a' },
+    // Micael Jaquison
+    micael: { hair: '#09090b', cap: '#09090b', skin: '#f8e3d0', shirt: '#dc2626', pants: '#09090b', accent: '#facc15' },
+    // Chefes das 4 áreas
     falcao: { hair: '#0f172a', cap: '#0284c7', skin: '#e6b88a', shirt: '#0f172a', pants: '#1e3a8a', accent: '#38bdf8' },
     alysson: { hair: '#3f2718', cap: '#1d4ed8', skin: '#f0c497', shirt: '#1e40af', pants: '#0f172a', accent: '#60a5fa' },
     igor: { hair: '#1c1917', cap: '#ea580c', skin: '#e8ba8c', shirt: '#c2410c', pants: '#292524', accent: '#fdba74' },
@@ -273,7 +382,7 @@
 
   function drawPixelChar(ctx, x, y, size, charKey, dir = 'down', frame = 0) {
     const p = CHAR_PALETTES[charKey] || CHAR_PALETTES.npc;
-    const u = size / 16; // unidade de pixel
+    const u = size / 16;
     ctx.save();
     ctx.translate(x, y);
 
@@ -290,10 +399,16 @@
     ctx.fillRect(4 * u, legL, 3 * u, 3 * u);
     ctx.fillRect(9 * u, legR, 3 * u, 3 * u);
 
+    // Meia branca do Micael Jaquison
+    if (charKey === 'micael') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(4.5 * u, legL + 2 * u, 2 * u, 1 * u);
+      ctx.fillRect(9.5 * u, legR + 2 * u, 2 * u, 1 * u);
+    }
+
     // Corpo / Camisa
     ctx.fillStyle = p.shirt;
     ctx.fillRect(3 * u, 7 * u + bob, 10 * u, 5 * u);
-    // Detalhe / crachá / gravata
     ctx.fillStyle = p.accent;
     ctx.fillRect(7 * u, 8 * u + bob, 2 * u, 3 * u);
 
@@ -301,37 +416,59 @@
     ctx.fillStyle = p.skin;
     ctx.fillRect(2 * u, 8 * u + bob, 1.5 * u, 3 * u);
     ctx.fillRect(12.5 * u, 8 * u + bob, 1.5 * u, 3 * u);
+    if (charKey === 'micael') {
+      // Luva branca icônica na mão direita
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(12.5 * u, 9.5 * u + bob, 1.6 * u, 1.8 * u);
+    }
 
     // Cabeça
     ctx.fillStyle = p.skin;
     ctx.fillRect(4 * u, 2 * u + bob, 8 * u, 5 * u);
 
-    // Cabelo / Boné
+    // Cabelo / Chapéu / Boné
     ctx.fillStyle = p.hair;
     ctx.fillRect(3 * u, 1 * u + bob, 10 * u, 3 * u);
     if (charKey === 'lucas') {
-      // Boné clássico FireRed
       ctx.fillStyle = p.cap;
       ctx.fillRect(3 * u, 0.5 * u + bob, 10 * u, 2.5 * u);
       ctx.fillStyle = '#fff';
       ctx.fillRect(6 * u, 1.2 * u + bob, 4 * u, 1.2 * u);
+    } else if (charKey === 'micael') {
+      // Chapéu Fedora preto com fita branca
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(2 * u, 2.2 * u + bob, 12 * u, 1.2 * u);
+      ctx.fillRect(4 * u, 0.3 * u + bob, 8 * u, 2 * u);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(4 * u, 1.7 * u + bob, 8 * u, 0.6 * u);
+      // Cabelo longo ondulado
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(3 * u, 3 * u + bob, 1.5 * u, 5 * u);
+      ctx.fillRect(11.5 * u, 3 * u + bob, 1.5 * u, 5 * u);
+    } else if (charKey === 'david') {
+      // Topete loiro + avental/detalhe
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(3.5 * u, 0.4 * u + bob, 9 * u, 2.6 * u);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(5 * u, 8 * u + bob, 6 * u, 4 * u);
+    } else if (charKey === 'trevor') {
+      // Calvície no topo e cabelo nas laterais
+      ctx.fillStyle = p.skin;
+      ctx.fillRect(5 * u, 1 * u + bob, 6 * u, 2 * u);
     } else if (charKey === 'helena' || charKey === 'maryanne' || charKey === 'wendila') {
-      // Cabelo longo lateral
       ctx.fillStyle = p.hair;
       ctx.fillRect(3 * u, 3 * u + bob, 1.6 * u, 5 * u);
       ctx.fillRect(11.4 * u, 3 * u + bob, 1.6 * u, 5 * u);
-      // Tiara / laço
       ctx.fillStyle = p.cap;
       ctx.fillRect(5 * u, 1 * u + bob, 6 * u, 1 * u);
     } else {
-      // Detalhe tech / viseira / faixa dos chefes
       ctx.fillStyle = p.cap;
       ctx.fillRect(4 * u, 1.5 * u + bob, 8 * u, 1.2 * u);
     }
 
-    // Olhos (dependendo da direção)
+    // Olhos
     if (dir !== 'up') {
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = p.eye || '#0f172a';
       const eyeOffset = dir === 'left' ? -1 * u : dir === 'right' ? 1 * u : 0;
       ctx.fillRect(5.2 * u + eyeOffset, 4.3 * u + bob, 1.4 * u, 1.6 * u);
       ctx.fillRect(9.4 * u + eyeOffset, 4.3 * u + bob, 1.4 * u, 1.6 * u);
@@ -355,49 +492,440 @@
   }
 
   /* ==========================================================================
-     4. DEFINIÇÃO DOS 5 MAPAS (PÁTIO + 4 ÁREAS DO CURSO)
+     4. DEFINIÇÃO DOS MAPAS (CASA -> RUA -> ESCOLA COMPLETA COM CORREDORES E SALAS)
   ========================================================================== */
   // Códigos de Tiles:
-  // 0: Piso / Chão livre
-  // 1: Parede / Árvore sólida
-  // 2: Grama decorativa (andável)
-  // 3: Mesa / Bancada / Rack sólido
-  // 4: Tapete / Porta de transição
-  // 5: Placa informativa (interagível)
+  // 0: Piso livre
+  // 1: Parede / Árvore / Muro sólido
+  // 2: Grama / Floreira decorativa (andável)
+  // 3: Mobília / Bancada / Balcão / Armários sólidos
+  // 4: Porta / Escada / Tapete de transição
+  // 5: Placa / Pôster sólido (interagível)
+  // 6: Caminho / Faixa vermelha da marquise
+  // 8: Árvore / Palmeira grande
+  // 9: Asfalto da Rua (andável)
+  // 10: Chuveiro / Box do Banheiro (interagível)
+  // 11: Bancos de alvenaria / mesas do refeitório (sólido)
 
   const MAPS = {
+    // 1. CASA DO JOGADOR (Esquerda: Quarto Indie | Direita: Banheiro)
+    house: {
+      theme: 'house',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,3,0,0,0,0,0,1,10,10,0,0,3,1],
+        [1,3,3,0,0,0,0,0,1,10,10,0,0,0,1],
+        [1,0,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,1,0,0,0,0,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,3,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,3,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,1,1,4,1,1,1,1,1,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '🚪 SAIR P/ RUA', x: 3, y: 9.2, color: '#fde047' },
+        { text: '🚿 BANHEIRO', x: 11, y: 0.6, color: '#38bdf8' }
+      ],
+      portals: [
+        { x: 3, y: 9, to: 'street', tx: 2, ty: 4, dir: 'down', requiresShower: true }
+      ],
+      entities: [
+        {
+          id: 'poster_pinkfloyd',
+          type: 'poster',
+          title: 'PÔSTER: PINK FLOYD',
+          x: 4,
+          y: 1,
+          text: 'Um pôster clássico do prisma de "The Dark Side of the Moon" (Pink Floyd) na parede do quarto.'
+        },
+        {
+          id: 'poster_nirvana',
+          type: 'poster',
+          title: 'PÔSTER: NIRVANA',
+          x: 5,
+          y: 1,
+          text: 'Pôster vintage do álbum "Nevermind" do Nirvana ao lado de discos de vinil empilhados.'
+        },
+        {
+          id: 'poster_radiohead',
+          type: 'poster',
+          title: 'PÔSTER: RADIOHEAD',
+          x: 6,
+          y: 1,
+          text: 'Arte minimalista de "OK Computer" (Radiohead) com luzes LED roxas em volta.'
+        },
+        {
+          id: 'indie_guitar',
+          type: 'sign',
+          title: 'GUITARRA & VITROLA',
+          x: 1,
+          y: 6,
+          text: 'Uma guitarra Fender Jazzmaster encostada perto de uma vitrola indie tocando lo-fi.'
+        },
+        {
+          id: 'bed_note',
+          type: 'sign',
+          title: 'CAMA BAGUNÇADA',
+          x: 2,
+          y: 2,
+          text: 'Você acabou de acordar com o canto dos galos! Melhor ir ao banheiro à direita tomar um banho.'
+        },
+        {
+          id: 'shower_box',
+          type: 'shower',
+          x: 10,
+          y: 2
+        }
+      ]
+    },
+
+    // 2. RUA A CAMINHO DA EEEP JAIME ALENCAR
+    street: {
+      theme: 'street',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,4,1,1,1,4,1,1,1,1,4,1,1,1],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
+        [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
+        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+        [1,8,1,8,1,8,1,8,1,8,1,8,1,8,1]
+      ],
+      labels: [
+        { text: '🏠 CASA', x: 2, y: 2.7, color: '#fde047' },
+        { text: '🌮 ARRIBA SR CARLOS', x: 6, y: 2.7, color: '#fb923c' },
+        { text: '🏫 EEEP JAIME ALENCAR', x: 11, y: 2.7, color: '#4ade80' }
+      ],
+      portals: [
+        { x: 2, y: 3, to: 'house', tx: 3, ty: 8, dir: 'up' },
+        { x: 6, y: 3, to: 'restaurant', tx: 7, ty: 8, dir: 'up' },
+        { x: 11, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
+      ],
+      entities: [
+        { id: 'gta_michael', type: 'gta', who: 'michael', x: 3, y: 5, char: 'michael' },
+        { id: 'gta_franklin', type: 'gta', who: 'franklin', x: 4, y: 5, char: 'franklin' },
+        { id: 'gta_trevor', type: 'gta', who: 'trevor', x: 5, y: 5, char: 'trevor' },
+        { id: 'micael_jaquison', type: 'micael', x: 8, y: 8, char: 'micael' },
+        {
+          id: 'school_facade_sign',
+          type: 'sign',
+          title: 'FACHADA — EDUCAÇÃO PROFISSIONAL',
+          x: 12,
+          y: 4,
+          text: 'EEEP JAIME ALENCAR DE OLIVEIRA — Educação Profissional. Entre pelo portão verde para conhecer o campus!'
+        }
+      ]
+    },
+
+    // 3. RESTAURANTE "ARRIBA SR CARLOS"
+    restaurant: {
+      theme: 'restaurant',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,3,3,3,3,3,3,3,3,3,3,3,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,3,3,3,3,3,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '🌮 ARRIBA SR CARLOS', x: 7, y: 0.7, color: '#fde047' },
+        { text: 'SAÍDA RUA', x: 7, y: 9.2, color: '#fff' }
+      ],
+      portals: [
+        { x: 7, y: 9, to: 'street', tx: 6, ty: 4, dir: 'down' }
+      ],
+      entities: [
+        { id: 'david_npc', type: 'david', name: 'David', x: 7, y: 2, char: 'david' },
+        {
+          id: 'menu_board',
+          type: 'sign',
+          title: 'CARDÁPIO MEXICANO',
+          x: 2,
+          y: 2,
+          text: 'ESPECIAL DA CASA: Super Burrito Californiano! Garante energia máxima e +1.1x de velocidade permanente!'
+        }
+      ]
+    },
+
+    // 4. PÁTIO CENTRAL DA ESCOLA (Inspirado no JSON: piso intertravado, faixas vermelhas, bancos com palmeiras e acessos aos corredores e refeitório)
     courtyard: {
       theme: 'courtyard',
       grid: [
-        [1,1,1,4,1,1,1,1,1,1,1,4,1,1,1],
-        [1,2,2,6,2,8,5,8,5,8,2,6,2,2,1],
-        [1,2,0,6,0,0,6,6,6,0,0,6,0,2,1],
-        [1,2,0,0,6,0,0,6,0,0,6,0,0,2,1],
-        [1,2,0,0,0,6,0,6,0,6,0,0,0,2,1],
-        [1,0,0,0,0,0,6,6,6,0,0,0,0,0,1],
-        [1,2,0,0,0,6,0,6,0,6,0,0,0,2,1],
-        [1,2,0,0,6,0,0,6,0,0,6,0,0,2,1],
-        [1,2,2,6,0,0,6,6,6,0,0,6,2,2,1],
-        [1,1,1,4,1,1,1,1,1,1,1,4,1,1,1]
+        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1],
+        [1,6,6,6,6,6,6,6,6,6,6,6,6,6,1],
+        [1,6,0,0,0,0,0,0,0,0,0,0,0,6,1],
+        [1,6,0,11,8,0,0,0,0,0,8,11,0,6,1],
+        [4,6,0,11,11,0,0,0,0,0,11,11,0,6,4],
+        [4,6,0,0,0,0,0,0,0,0,0,0,0,6,4],
+        [1,6,0,11,8,0,0,0,0,0,8,11,0,6,1],
+        [1,6,0,11,11,0,0,0,0,0,11,11,0,6,1],
+        [1,6,6,6,6,6,6,6,6,6,6,6,6,6,1],
+        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
       ],
       labels: [
-        { text: '💻 DEV', x: 3, y: 0.6, color: '#60a5fa' },
-        { text: '🔧 MANUT', x: 11, y: 0.6, color: '#fb923c' },
-        { text: '📊 ADM', x: 3, y: 9.2, color: '#fde047' },
-        { text: '🌐 REDES', x: 11, y: 9.2, color: '#c084fc' }
+        { text: '🏛️ ALA DE SALAS (TÉRREO)', x: 7, y: 0.6, color: '#fde047' },
+        { text: '🍽️ REFEITÓRIO', x: 1.5, y: 4.5, color: '#fb923c' },
+        { text: '📚 BIBLIOTECA', x: 12.5, y: 4.5, color: '#c084fc' },
+        { text: '🚪 RUA', x: 7, y: 9.2, color: '#ffffff' }
       ],
       portals: [
-        { x: 3, y: 0, to: 'dev', tx: 7, ty: 8, dir: 'up' },
-        { x: 11, y: 0, to: 'manut', tx: 7, ty: 8, dir: 'up' },
-        { x: 3, y: 9, to: 'adm', tx: 7, ty: 8, dir: 'up' },
-        { x: 11, y: 9, to: 'redes', tx: 7, ty: 8, dir: 'up' }
+        { x: 6, y: 0, to: 'corridor_1f', tx: 6, ty: 8, dir: 'up' },
+        { x: 7, y: 0, to: 'corridor_1f', tx: 7, ty: 8, dir: 'up' },
+        { x: 8, y: 0, to: 'corridor_1f', tx: 8, ty: 8, dir: 'up' },
+        { x: 0, y: 4, to: 'cafeteria', tx: 13, ty: 4, dir: 'left' },
+        { x: 0, y: 5, to: 'cafeteria', tx: 13, ty: 5, dir: 'left' },
+        { x: 14, y: 4, to: 'library', tx: 1, ty: 4, dir: 'right' },
+        { x: 14, y: 5, to: 'library', tx: 1, ty: 5, dir: 'right' },
+        { x: 7, y: 9, to: 'street', tx: 11, ty: 4, dir: 'down' }
       ],
       entities: [
-        { id: 'lucas', type: 'guide', name: 'Lucas', x: 7, y: 3 , char: 'lucas' },
-        { id: 'sign1', type: 'sign', x: 6, y: 1, text: 'EEEP JAIME ALENCAR DE OLIVEIRA — Curso Técnico em Desenvolvimento de Sistemas. Explore as 4 áreas!' },
-        { id: 'sign2', type: 'sign', x: 8, y: 1, text: 'Norte-Oeste: Desenvolvimento | Norte-Leste: Manutenção | Sul-Oeste: Administração | Sul-Leste: Redes.' }
+        { id: 'helena', type: 'guide', name: 'Helena', x: 7, y: 3, char: 'helena' },
+        {
+          id: 'patio_student_1',
+          type: 'student',
+          name: 'ALUNA BEATRIZ',
+          x: 4,
+          y: 5,
+          char: 'npc',
+          text: 'BEATRIZ: Bem-vindo ao pátio central da EEEP! Pelo corredor lá ao fundo você chega nas salas do térreo e na escada para o 2º andar!'
+        },
+        {
+          id: 'patio_bench_info',
+          type: 'sign',
+          title: 'BANCO DO PÁTIO',
+          x: 3,
+          y: 3,
+          text: 'Bancos quadrados de alvenaria branca com assento de madeira escura e palmeiras ornamentais no centro do pátio.'
+        },
+        {
+          id: 'patio_extinguisher',
+          type: 'sign',
+          title: 'MAPA DO CAMPUS EEEP',
+          x: 11,
+          y: 3,
+          text: 'TÉRREO: Refeitório (Oeste), Biblioteca (Leste), Manutenção e Administração (Corredor Norte). 2º ANDAR (Escada): Lab. Desenvolvimento e Central de Redes.'
+        }
       ]
     },
+
+    // 5. CORREDOR DO TÉRREO (Conecta Pátio -> Oficina de Manutenção, Sala de Administração e Escada para o 2º Andar)
+    corridor_1f: {
+      theme: 'corridor',
+      grid: [
+        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1],
+        [1,3,3,0,0,0,6,6,6,0,0,0,3,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,3,3,0,0,0,0,0,0,0,0,0,3,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '🪜 ESCADA 2º ANDAR', x: 7, y: 0.6, color: '#38bdf8' },
+        { text: '🔧 MANUTENÇÃO', x: 1.8, y: 3.5, color: '#fb923c' },
+        { text: '📊 ADMINISTRAÇÃO', x: 12.2, y: 3.5, color: '#fde047' },
+        { text: '▼ PÁTIO CENTRAL', x: 7, y: 9.2, color: '#ffffff' }
+      ],
+      portals: [
+        { x: 6, y: 0, to: 'corridor_2f', tx: 6, ty: 8, dir: 'up' },
+        { x: 7, y: 0, to: 'corridor_2f', tx: 7, ty: 8, dir: 'up' },
+        { x: 8, y: 0, to: 'corridor_2f', tx: 8, ty: 8, dir: 'up' },
+        { x: 0, y: 3, to: 'manut', tx: 7, ty: 8, dir: 'up' },
+        { x: 0, y: 4, to: 'manut', tx: 7, ty: 8, dir: 'up' },
+        { x: 14, y: 3, to: 'adm', tx: 7, ty: 8, dir: 'up' },
+        { x: 14, y: 4, to: 'adm', tx: 7, ty: 8, dir: 'up' },
+        { x: 6, y: 9, to: 'courtyard', tx: 6, ty: 1, dir: 'down' },
+        { x: 7, y: 9, to: 'courtyard', tx: 7, ty: 1, dir: 'down' },
+        { x: 8, y: 9, to: 'courtyard', tx: 8, ty: 1, dir: 'down' }
+      ],
+      entities: [
+        {
+          id: 'c1_student',
+          type: 'student',
+          name: 'ALUNO PEDRO',
+          x: 5,
+          y: 4,
+          char: 'npc',
+          text: 'PEDRO: Aqui no térreo ficam a Oficina de Manutenção (esquerda) e a Sala de Administração (direita). Subindo a escada vermelha você chega nos labs de Desenvolvimento e Redes!'
+        },
+        {
+          id: 'c1_lockers',
+          type: 'sign',
+          title: 'ARMÁRIOS & EXTINTOR',
+          x: 2,
+          y: 1,
+          text: 'Fileira de armários escolares (lockers) cinzas e extintor de incêndio na parede branca com faixa vermelha.'
+        }
+      ]
+    },
+
+    // 6. CORREDOR DO 2º ANDAR (Guarda-corpos vermelhos, lockers e acesso ao Lab. Desenvolvimento e Central de Redes)
+    corridor_2f: {
+      theme: 'corridor2f',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,3,3,0,0,5,0,5,0,0,3,3,3,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,6,6,6,6,0,0,0,0,0,6,6,6,6,1],
+        [1,1,1,1,1,0,0,0,0,0,1,1,1,1,1],
+        [1,1,1,1,1,0,0,0,0,0,1,1,1,1,1],
+        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '💻 LAB. DESENVOLVIMENTO', x: 2.3, y: 3.5, color: '#60a5fa' },
+        { text: '🌐 CENTRAL DE REDES', x: 12.1, y: 3.5, color: '#c084fc' },
+        { text: '🪜 DESCER P/ TÉRREO', x: 7, y: 9.2, color: '#fde047' }
+      ],
+      portals: [
+        { x: 0, y: 3, to: 'dev', tx: 7, ty: 8, dir: 'up' },
+        { x: 0, y: 4, to: 'dev', tx: 7, ty: 8, dir: 'up' },
+        { x: 14, y: 3, to: 'redes', tx: 7, ty: 8, dir: 'up' },
+        { x: 14, y: 4, to: 'redes', tx: 7, ty: 8, dir: 'up' },
+        { x: 6, y: 9, to: 'corridor_1f', tx: 6, ty: 1, dir: 'down' },
+        { x: 7, y: 9, to: 'corridor_1f', tx: 7, ty: 1, dir: 'down' },
+        { x: 8, y: 9, to: 'corridor_1f', tx: 8, ty: 1, dir: 'down' }
+      ],
+      entities: [
+        {
+          id: 'c2_student',
+          type: 'student',
+          name: 'ALUNA CAMILA',
+          x: 9,
+          y: 4,
+          char: 'npc',
+          text: 'CAMILA: Aqui do 2º andar dá para ver o pátio inteiro lá embaixo pelos corrimãos vermelhos! À esquerda fica o Lab de Desenvolvimento e à direita a Central de Redes.'
+        },
+        {
+          id: 'c2_mural1',
+          type: 'sign',
+          title: 'MURAL DE PROJETOS DS',
+          x: 6,
+          y: 1,
+          text: 'Exposição dos projetos integradores em React, TypeScript, Banco de Dados e Redes criados pelos alunos do 3º ano.'
+        },
+        {
+          id: 'c2_mural2',
+          type: 'sign',
+          title: 'PASSARELA SUPERIOR',
+          x: 8,
+          y: 1,
+          text: 'Corrimão tubular pintado de vermelho intenso com vista panorâmica para as palmeiras do pátio central.'
+        }
+      ]
+    },
+
+    // 7. REFEITÓRIO DA ESCOLA (Inspirado no JSON: estrutura metálica verde, cobogós, mesas claras com cadeiras turquesa e balcão de merenda)
+    cafeteria: {
+      theme: 'cafeteria',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,3,3,3,3,3,3,0,0,3,3,3,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,11,11,11,0,0,11,11,11,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
+        [1,0,11,11,11,0,0,11,11,11,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '🍲 BALCÃO DE MERENDA', x: 4, y: 0.6, color: '#fde047' },
+        { text: 'PÁTIO ▶', x: 13.5, y: 4.5, color: '#4ade80' }
+      ],
+      portals: [
+        { x: 14, y: 4, to: 'courtyard', tx: 1, ty: 4, dir: 'right' },
+        { x: 14, y: 5, to: 'courtyard', tx: 1, ty: 5, dir: 'right' }
+      ],
+      entities: [
+        {
+          id: 'merendeira_npc',
+          type: 'cafeteria_staff',
+          name: 'TIA DA MERENDA',
+          x: 4,
+          y: 2,
+          char: 'npc'
+        },
+        {
+          id: 'cafeteria_student',
+          type: 'student',
+          name: 'ALUNO RAFAEL',
+          x: 8,
+          y: 5,
+          char: 'npc',
+          text: 'RAFAEL: O refeitório da EEEP é enorme! Tem paredes de cobogó para ventilar e a merenda daqui sempre recupera as energias antes das aulas práticas.'
+        },
+        {
+          id: 'bebedouro_industrial',
+          type: 'sign',
+          title: 'BEBEDOURO INOX',
+          x: 11,
+          y: 1,
+          text: 'Bebedouro industrial metálico geladinho ao lado da parede branca com faixa de azulejos vermelhos.'
+        }
+      ]
+    },
+
+    // 8. BIBLIOTECA & SALA DE ESTUDOS
+    library: {
+      theme: 'library',
+      grid: [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,3,0,3,3,0,3,3,0,3,3,0,0,1],
+        [1,3,3,0,3,3,0,3,3,0,3,3,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,11,11,0,0,11,11,0,0,3,3,0,1],
+        [1,0,0,11,11,0,0,11,11,0,0,3,3,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ],
+      labels: [
+        { text: '📚 ACERVO & ESTUDOS', x: 7, y: 0.6, color: '#c084fc' },
+        { text: '◀ PÁTIO', x: 1.5, y: 4.5, color: '#4ade80' }
+      ],
+      portals: [
+        { x: 0, y: 4, to: 'courtyard', tx: 13, ty: 4, dir: 'left' },
+        { x: 0, y: 5, to: 'courtyard', tx: 13, ty: 5, dir: 'left' }
+      ],
+      entities: [
+        {
+          id: 'librarian_npc',
+          type: 'student',
+          name: 'BIBLIOTECÁRIA CLARA',
+          x: 11,
+          y: 5,
+          char: 'npc',
+          text: 'CLARA: Bem-vindo à Biblioteca! Aqui temos livros de Algoritmos, Arquitetura de Computadores, Administração e Redes para ajudar nos desafios dos Chefes!'
+        },
+        {
+          id: 'book_clean_code',
+          type: 'sign',
+          title: 'ESTANTE DE COMPUTAÇÃO',
+          x: 2,
+          y: 2,
+          text: 'Livros em destaque: "Código Limpo", "Redes de Computadores" e "Sistemas Operacionais Modernos".'
+        }
+      ]
+    },
+
+    // 9. SALA DE DESENVOLVIMENTO (2º Andar - Esquerda)
     dev: {
       theme: 'dev',
       areaKey: 'dev',
@@ -413,14 +941,17 @@
         [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
         [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
       ],
-      labels: [{ text: 'SAÍDA PÁTIO', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'courtyard', tx: 3, ty: 1, dir: 'down' }],
+      labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
+      portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 1, ty: 3, dir: 'right' }],
       entities: [
         { id: 'dev_m1', type: 'mission', area: 'dev', mNum: 1, name: 'Monitor de Bugs', x: 3, y: 5, char: 'npc' },
         { id: 'dev_m2', type: 'mission', area: 'dev', mNum: 2, name: 'Terminal Lógica', x: 11, y: 5, char: 'npc' },
+        { id: 'dev_doom_pc', type: 'doom_pc', name: 'PC Retrô DOOM', x: 2, y: 1 },
         { id: 'dev_boss', type: 'boss', area: 'dev', name: 'Falcão & Alysson', x: 7, y: 2, char: 'falcao', char2: 'alysson' }
       ]
     },
+
+    // 10. OFICINA DE MANUTENÇÃO (Térreo - Esquerda)
     manut: {
       theme: 'manut',
       areaKey: 'manut',
@@ -436,14 +967,16 @@
         [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
         [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
       ],
-      labels: [{ text: 'SAÍDA PÁTIO', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'courtyard', tx: 11, ty: 1, dir: 'down' }],
+      labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
+      portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 1, ty: 3, dir: 'right' }],
       entities: [
         { id: 'manut_m1', type: 'mission', area: 'manut', mNum: 1, name: 'Bancada PC', x: 3, y: 5, char: 'npc' },
         { id: 'manut_m2', type: 'mission', area: 'manut', mNum: 2, name: 'Estação Térmica', x: 11, y: 5, char: 'npc' },
         { id: 'manut_boss', type: 'boss', area: 'manut', name: 'Igor & Leôncio', x: 7, y: 2, char: 'igor', char2: 'leoncio' }
       ]
     },
+
+    // 11. SALA DE ADMINISTRAÇÃO (Térreo - Direita)
     adm: {
       theme: 'adm',
       areaKey: 'adm',
@@ -459,8 +992,8 @@
         [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
         [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
       ],
-      labels: [{ text: 'SAÍDA PÁTIO', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'courtyard', tx: 3, ty: 8, dir: 'up' }],
+      labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
+      portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 13, ty: 3, dir: 'left' }],
       entities: [
         { id: 'adm_m1', type: 'mission', area: 'adm', mNum: 1, name: 'Analista Caixa', x: 4, y: 5, char: 'npc' },
         { id: 'adm_m2', type: 'mission', area: 'adm', mNum: 2, name: 'Quadro Kanban', x: 10, y: 5, char: 'npc' },
@@ -468,6 +1001,8 @@
         { id: 'adm_sofa', type: 'sofa', name: 'Sofá da Administração', x: 2, y: 6, w: 2, h: 1 }
       ]
     },
+
+    // 12. CENTRAL DE REDES (2º Andar - Direita)
     redes: {
       theme: 'redes',
       areaKey: 'redes',
@@ -483,8 +1018,8 @@
         [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
         [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
       ],
-      labels: [{ text: 'SAÍDA PÁTIO', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'courtyard', tx: 11, ty: 8, dir: 'up' }],
+      labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
+      portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 13, ty: 3, dir: 'left' }],
       entities: [
         { id: 'redes_m1', type: 'mission', area: 'redes', mNum: 1, name: 'Rack de Cabos', x: 4, y: 5, char: 'npc' },
         { id: 'redes_m2', type: 'mission', area: 'redes', mNum: 2, name: 'Servidor Firewall', x: 10, y: 5, char: 'npc' },
@@ -492,6 +1027,78 @@
       ]
     }
   };
+
+  function syncCharacterUI() {
+    const cast = getCast();
+
+    const guideEntity = MAPS.courtyard.entities.find(e => e.type === 'guide');
+    if (guideEntity) {
+      guideEntity.id = cast.guideKey;
+      guideEntity.name = cast.guideName;
+      guideEntity.char = cast.guideKey;
+    }
+
+    const btnGuide = document.getElementById('btnGuide');
+    if (btnGuide) btnGuide.textContent = `💬 GUIA ${cast.guideUpper}`;
+
+    const btnBurrito = document.getElementById('btnBurrito');
+    if (btnBurrito) {
+      if (state.burritoActive) {
+        btnBurrito.style.display = 'inline-block';
+        btnBurrito.textContent = '🌯 1.1x ON';
+        btnBurrito.style.background = '#15803d';
+        btnBurrito.style.borderColor = '#4ade80';
+      } else if (state.hasBurrito) {
+        btnBurrito.style.display = 'inline-block';
+        btnBurrito.textContent = '🌯 COMER';
+        btnBurrito.style.background = '#ea580c';
+        btnBurrito.style.borderColor = '#fde047';
+      } else {
+        btnBurrito.style.display = 'none';
+      }
+    }
+
+    const playerNameLabel = document.getElementById('playerNameLabel');
+    if (playerNameLabel) playerNameLabel.textContent = cast.heroUpper;
+
+    const contractBody = document.getElementById('contractBodyText');
+    if (contractBody) {
+      contractBody.innerHTML = `Eu, <strong>${cast.heroFullName}</strong>, estudante visitante que veio conhecer os cursos da <strong>EEEP Jaime Alencar de Oliveira</strong>, declaro que concluí todas as 4 áreas do curso de Desenvolvimento de Sistemas sob a orientação de <strong>${cast.guideFullName}</strong>, e confirmo minha matrícula!`;
+    }
+    const signLabel = document.getElementById('contractSignLabel');
+    if (signLabel) {
+      signLabel.textContent = `ASSINE ABAIXO COM O MOUSE OU DEDO (${cast.heroUpper}):`;
+    }
+
+    const hofTitle = document.getElementById('hofTitle');
+    if (hofTitle) hofTitle.textContent = `PARABÉNS, ${cast.heroUpper}!`;
+    const hofHeroRole = document.getElementById('hofHeroRole');
+    if (hofHeroRole) hofHeroRole.textContent = cast.heroRoleLabel;
+    const hofGuideRole = document.getElementById('hofGuideRole');
+    if (hofGuideRole) hofGuideRole.textContent = `GUIA ${cast.guideUpper}`;
+    const hofSubtitle = document.getElementById('hofSubtitle');
+    if (hofSubtitle) {
+      hofSubtitle.textContent = `Você conquistou as 4 Insígnias, venceu todos os chefes e assinou seu contrato! ${cast.welcomeWord} ao curso de Desenvolvimento de Sistemas!`;
+    }
+  }
+
+  function consumeBurrito() {
+    if (state.burritoActive) {
+      Dialogue.start([
+        { speaker: 'SUPER BURRITO CALIFORNIANO', char: getCast().heroKey, text: 'O poder do Super Burrito Californiano do Arriba Sr Carlos já está ativo! Sua velocidade está em 1,1x ilimitada!' }
+      ]);
+      return;
+    }
+    if (!state.hasBurrito) return;
+    Sound.eat();
+    state.burritoActive = true;
+    state.player.hp = state.player.maxHp;
+    syncCharacterUI();
+    Storage.save();
+    Dialogue.start([
+      { speaker: getCast().heroUpper, char: getCast().heroKey, text: 'Nham! Esse Super Burrito Californiano do David é bom demais! Sinto minha velocidade aumentar em 1,1x permanentemente!' }
+    ]);
+  }
 
   /* ==========================================================================
      5. SISTEMA DE DIÁLOGOS ESTILO FIRERED
@@ -536,7 +1143,7 @@
       this.charIndex = 0;
       document.getElementById('dialogueSpeaker').textContent = this.current.speaker;
       document.getElementById('dialogueText').textContent = '';
-      renderPortrait('portraitCanvas', this.current.char || 'helena', this.current.char2 || null);
+      renderPortrait('portraitCanvas', this.current.char || getCast().heroKey, this.current.char2 || null);
 
       this.typingTimer = setInterval(() => {
         this.charIndex++;
@@ -550,31 +1157,45 @@
   };
 
   /* ==========================================================================
-     6. HUD E GUIA DO LUCAS
+     6. HUD E SISTEMA DO GUIA DINÂMICO
   ========================================================================== */
   function countBadges() {
     return ['dev', 'manut', 'adm', 'redes'].filter(k => state.progress[k].boss).length;
   }
 
   function updateHUD() {
-    const info = AREA_INFO[state.currentMap];
-    document.getElementById('hudAreaName').textContent = info.name;
+    const cast = getCast();
+    const info = AREA_INFO[state.currentMap] || AREA_INFO.courtyard;
+    const areaEl = document.getElementById('hudAreaName');
+    if (areaEl) areaEl.textContent = info.name;
 
     ['dev', 'manut', 'adm', 'redes'].forEach(k => {
       const el = document.getElementById('badge-' + k);
+      if (!el) return;
       if (state.progress[k].boss) el.classList.add('earned');
       else el.classList.remove('earned');
     });
 
     const earned = countBadges();
     let obj = '';
-    if (earned === 4 && !state.contractSigned) {
-      obj = 'Todas as 4 Insígnias! Fale com o Lucas no Pátio!';
+
+    if (state.currentMap === 'house') {
+      obj = state.showered
+        ? 'Banho tomado! Saia pela porta para ir à rua.'
+        : 'Vá até o chuveiro no banheiro (direita) tomar banho!';
+    } else if (state.currentMap === 'street') {
+      obj = 'Siga pela rua à direita até a entrada da EEEP Jaime Alencar!';
+    } else if (state.currentMap === 'restaurant') {
+      obj = state.hasBurrito
+        ? 'Super Burrito na mochila! Saia pela porta para voltar à rua.'
+        : 'Fale com o David no balcão para pegar o Super Burrito!';
+    } else if (earned === 4 && !state.contractSigned) {
+      obj = `Todas as 4 Insígnias! Fale ${cast.guidePrep} no Pátio Central!`;
     } else if (state.contractSigned) {
-      obj = 'Parabéns! Você já é aluna de DS da Jaime Alencar!';
-    } else if (state.currentMap === 'courtyard') {
+      obj = `Parabéns! Você já é ${cast.studentWord} de DS da Jaime Alencar!`;
+    } else if (['courtyard', 'corridor_1f', 'corridor_2f', 'cafeteria', 'library'].includes(state.currentMap)) {
       const nextArea = ['dev', 'manut', 'adm', 'redes'].find(k => !state.progress[k].boss);
-      obj = `Visite ${AREA_INFO[nextArea].name} (${earned}/4 Insígnias)`;
+      obj = `Explore a escola e visite ${AREA_INFO[nextArea].name} (${earned}/4 Insígnias)`;
     } else {
       const p = state.progress[state.currentMap];
       if (!p.m1 || !p.m2) {
@@ -583,37 +1204,48 @@
       } else if (!p.boss) {
         obj = `Missões ok! Enfrente ${AREA_INFO[state.currentMap].bosses}!`;
       } else {
-        obj = 'Área concluída! Volte ao Pátio para outra área.';
+        obj = 'Área concluída! Volte pelo corredor para explorar outra sala.';
       }
     }
-    document.getElementById('hudObjective').textContent = obj;
+    const objEl = document.getElementById('hudObjective');
+    if (objEl) objEl.textContent = obj;
   }
 
-  function talkToHelena() {
+  function talkToGuide() {
+    const cast = getCast();
+    if (state.currentMap === 'house' || state.currentMap === 'street' || state.currentMap === 'restaurant') {
+      Dialogue.start([
+        {
+          speaker: cast.guideUpper,
+          char: cast.guideKey,
+          text: `Ligação rápida pelo celular: "Oi, ${cast.heroName}! Estou te esperando no Pátio Central da EEEP Jaime Alencar de Oliveira. Siga pela rua até o portão da escola!"`
+        }
+      ]);
+      return;
+    }
+
     const earned = countBadges();
 
-    // Cena Final se conquistou as 4 insígnias
     if (earned === 4 && !state.contractSigned) {
       Sound.fanfare();
       Dialogue.start([
-        { speaker: 'LUCAS', char: 'lucas', text: 'Helena!! Você conseguiu! Conquistou as 4 Insígnias da EEEP Jaime Alencar de Oliveira!' },
-        { speaker: 'HELENA', char: 'helena', text: 'Lucas, eu quero muito te agradecer! Sem a sua orientação e suas dicas em cada área, eu nunca teria conseguido vencer todos os chefes.' },
-        { speaker: 'HELENA', char: 'helena', text: 'Eu vim de outra escola curiosa para conhecer os cursos, e agora tenho certeza absoluta de que quero fazer Desenvolvimento de Sistemas aqui!' },
-        { speaker: 'LUCAS', char: 'lucas', text: 'Que alegria ver você brilhar, Helena! Falcão, Alysson, Igor, Leôncio, Maryanne, Wendila, Dudu e Alisson já aprovaram sua entrada.' },
-        { speaker: 'LUCAS', char: 'lucas', text: 'Aqui está o Contrato Oficial de Matrícula do curso. Basta assinar para oficializar seu lugar na Jaime Alencar!' }
+        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.heroName}!! Você conseguiu! Conquistou as 4 Insígnias da EEEP Jaime Alencar de Oliveira!` },
+        { speaker: cast.heroUpper, char: cast.heroKey, text: `${cast.guideName}, quero muito te agradecer! Sem a sua orientação e suas dicas em cada área, eu não teria conseguido vencer todos os chefes.` },
+        { speaker: cast.heroUpper, char: cast.heroKey, text: 'Vim conhecer a escola hoje, e agora tenho certeza absoluta de que quero fazer Desenvolvimento de Sistemas aqui!' },
+        { speaker: cast.guideUpper, char: cast.guideKey, text: `Que alegria ver você mandar tão bem, ${cast.heroName}! Falcão, Alysson, Igor, Leôncio, Maryanne, Wendila, Dudu e Alisson já aprovaram sua entrada.` },
+        { speaker: cast.guideUpper, char: cast.guideKey, text: 'Aqui está o Contrato Oficial de Matrícula do curso. Basta assinar para oficializar seu lugar na Jaime Alencar!' }
       ], () => {
         openContractScreen();
       });
       return;
     }
 
-    // Cura estilo Centro Pokémon + Dica contextual
     Sound.heal();
     state.player.hp = state.player.maxHp;
 
     if (state.contractSigned) {
       Dialogue.start([
-        { speaker: 'LUCAS', char: 'lucas', text: 'Bem-vinda oficialmente ao curso de Desenvolvimento de Sistemas, Helena! Sua energia está 100% restaurada.' }
+        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.welcomeWord} oficialmente ao curso de Desenvolvimento de Sistemas, ${cast.heroName}! Sua energia está 100% restaurada.` }
       ]);
       return;
     }
@@ -622,9 +1254,9 @@
     const names = pending.map(k => AREA_INFO[k].name.replace('LAB. ', '').replace('OFICINA DE ', '').replace('SALA DE ', '').replace('CENTRAL DE ', ''));
 
     Dialogue.start([
-      { speaker: 'LUCAS', char: 'lucas', text: 'Oi, Helena! Restaurei seu HP para 100% (tipo um Centro Pokémon!).' },
-      { speaker: 'LUCAS', char: 'lucas', text: `Você já tem ${earned}/4 Insígnias. Ainda faltam as áreas: ${names.join(', ')}.` },
-      { speaker: 'LUCAS', char: 'lucas', text: 'Lembre-se: em cada sala, complete as 2 missões com os monitores para desbloquear a batalha contra a dupla de Chefes!' }
+      { speaker: cast.guideUpper, char: cast.guideKey, text: `Oi, ${cast.heroName}! Restaurei seu HP para 100% (tipo um Centro Pokémon!).` },
+      { speaker: cast.guideUpper, char: cast.guideKey, text: `Você já tem ${earned}/4 Insígnias. Ainda faltam: ${names.join(', ')}.` },
+      { speaker: cast.guideUpper, char: cast.guideKey, text: 'No corredor do térreo ficam Manutenção e Administração; subindo a escada para o 2º andar ficam Desenvolvimento e Redes!' }
     ]);
   }
 
@@ -644,6 +1276,7 @@
   }
 
   function completeMission(area, mNum) {
+    const cast = getCast();
     Sound.success();
     state.progress[area]['m' + mNum] = true;
     closeMinigame();
@@ -651,11 +1284,11 @@
     const bothDone = state.progress[area].m1 && state.progress[area].m2;
     Dialogue.start([
       {
-        speaker: 'HELENA',
-        char: 'helena',
+        speaker: cast.guideUpper,
+        char: cast.guideKey,
         text: bothDone
-          ? `Mandou muito bem, Lucas! Você concluiu as 2 missões de ${AREA_INFO[area].name}! Agora os Chefes ${AREA_INFO[area].bosses} estão prontos para a batalha no fundo da sala!`
-          : `Missão ${mNum} concluída com sucesso! Agora faça a outra missão desta sala para desafiar os Chefes!`
+          ? `Mandou muito bem, ${cast.heroName}! Você concluiu as 2 missões de ${AREA_INFO[area].name}! Agora os Chefes ${AREA_INFO[area].bosses} estão prontos para a batalha no fundo da sala!`
+          : `Missão ${mNum} concluída com sucesso, ${cast.heroName}! Agora faça a outra missão desta sala para desafiar os Chefes!`
       }
     ]);
     updateHUD();
@@ -759,9 +1392,10 @@
 
   // --- DEV MISSÃO 2: LÓGICA DE ALGORITMO ---
   function runDevM2(body, feedback) {
+    const hero = getCast().heroName;
     document.getElementById('mgTitle').textContent = 'DEV M2: LÓGICA DE ALGORITMO';
     const steps = [
-      '1. Ler as notas do aluno Lucas',
+      `1. Ler as notas de ${hero}`,
       '2. Calcular a média: (n1 + n2) / 2',
       '3. Verificar SE média >= 7',
       '4. Exibir "Aprovado em DS!"',
@@ -1195,86 +1829,89 @@
   /* ==========================================================================
      8. SISTEMA DE BATALHA POKÉMON FIRERED + 4 MECÂNICAS ESPECIAIS ÚNICAS
   ========================================================================== */
-  const BOSS_DATA = {
-    dev: {
-      name: 'FALCÃO & ALYSSON',
-      char1: 'falcao',
-      char2: 'alysson',
-      theme: 'theme-dev',
-      maxHp: 145,
-      intro: [
-        { speaker: 'FALCÃO & ALYSSON', char: 'falcao', char2: 'alysson', text: 'Então você é Lucas Ferreira da Escola Johnson! Vamos testar sua lógica no Laboratório de Desenvolvimento!' },
-        { speaker: 'HELENA', char: 'helena', text: 'Dica: Fique atento à COMPILAÇÃO CRÍTICA! Quando usar "Compilar Golpe", acerte a zona verde. Se eles lançarem um Bug, use "Debugar"!' }
-      ],
-      winText: 'Excelente código, Lucas! Você merece a Insígnia do Código!'
-    },
-    manut: {
-      name: 'IGOR & LEÔNCIO',
-      char1: 'igor',
-      char2: 'leoncio',
-      theme: 'theme-manut',
-      maxHp: 150,
-      intro: [
-        { speaker: 'IGOR & LEÔNCIO', char: 'igor', char2: 'leoncio', text: 'Bem-vindo à Oficina de Manutenção! Aqui só sobrevive quem aguenta o calor do hardware!' },
-        { speaker: 'HELENA', char: 'helena', text: 'Dica: Controle o TERMÔMETRO (°C)! Ataques fortes aquecem muito. Não deixe passar de 85°C — use "Pasta Térmica" para resfriar e soltar Overclock Seguro!' }
-      ],
-      winText: 'Montagem limpa e temperatura controlada! Tome a Insígnia do Hardware!'
-    },
-    adm: {
-      name: 'MARYANNE & WENDILA',
-      char1: 'maryanne',
-      char2: 'wendila',
-      theme: 'theme-adm',
-      maxHp: 145,
-      intro: [
-        { speaker: 'MARYANNE & WENDILA', char: 'maryanne', char2: 'wendila', text: 'Sem boa gestão, nenhum sistema para de pé! Vamos testar sua estratégia financeira, Lucas!' },
-        { speaker: 'HELENA', char: 'helena', text: 'Dica: Observe o MERCADO e seu ORÇAMENTO (R$)! Invista quando o mercado estiver em ALTA para acumular verba e usar o "ROI Máximo"!' }
-      ],
-      winText: 'Gestão brilhante e saldo positivo! A Insígnia da Gestão é sua!'
-    },
-    redes: {
-      name: 'DUDU & ALISSON',
-      char1: 'dudu',
-      char2: 'alisson',
-      theme: 'theme-redes',
-      maxHp: 155,
-      intro: [
-        { speaker: 'DUDU & ALISSON', char: 'dudu', char2: 'alisson', text: 'Chegou na Central de Redes! Nosso Firewall é impenetrável e o ping vai subir!' },
-        { speaker: 'HELENA', char: 'helena', text: 'Dica: Use "Port Scan" para derrubar o FIREWALL deles e "Estabilizar Rota" se o PING ficar alto. Com Firewall OFF e Ping baixo, use "Conexão Fibra"!' }
-      ],
-      winText: 'Conexão estabelecida sem perda de pacotes! Receba a Insígnia da Conexão!'
-    }
-  };
+  function getBossData(area) {
+    const cast = getCast();
+    const table = {
+      dev: {
+        name: 'FALCÃO & ALYSSON',
+        char1: 'falcao',
+        char2: 'alysson',
+        theme: 'theme-dev',
+        maxHp: 145,
+        intro: [
+          { speaker: 'FALCÃO & ALYSSON', char: 'falcao', char2: 'alysson', text: `Então você é ${cast.heroFullName}! Vamos testar sua lógica no Laboratório de Desenvolvimento!` },
+          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Fique de olho na COMPILAÇÃO CRÍTICA! Quando usar "Compilar Golpe", acerte a zona verde. Se eles lançarem um Bug, use "Debugar"!' }
+        ],
+        winText: `Excelente código, ${cast.heroName}! Você merece a Insígnia do Código!`
+      },
+      manut: {
+        name: 'IGOR & LEÔNCIO',
+        char1: 'igor',
+        char2: 'leoncio',
+        theme: 'theme-manut',
+        maxHp: 150,
+        intro: [
+          { speaker: 'IGOR & LEÔNCIO', char: 'igor', char2: 'leoncio', text: `${cast.welcomeWord} à Oficina de Manutenção, ${cast.heroName}! Aqui só sobrevive quem aguenta o calor do hardware!` },
+          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Controle o TERMÔMETRO (°C)! Ataques fortes aquecem muito. Não deixe passar de 85°C — use "Pasta Térmica" para resfriar e soltar Overclock Seguro!' }
+        ],
+        winText: 'Montagem limpa e temperatura controlada! Tome a Insígnia do Hardware!'
+      },
+      adm: {
+        name: 'MARYANNE & WENDILA',
+        char1: 'maryanne',
+        char2: 'wendila',
+        theme: 'theme-adm',
+        maxHp: 145,
+        intro: [
+          { speaker: 'MARYANNE & WENDILA', char: 'maryanne', char2: 'wendila', text: `Sem boa gestão, nenhum sistema para de pé! Vamos testar sua estratégia financeira, ${cast.heroName}!` },
+          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Observe o MERCADO e seu ORÇAMENTO (R$)! Invista quando o mercado estiver em ALTA para acumular verba e usar o "ROI Máximo"!' }
+        ],
+        winText: 'Gestão brilhante e saldo positivo! A Insígnia da Gestão é sua!'
+      },
+      redes: {
+        name: 'DUDU & ALISSON',
+        char1: 'dudu',
+        char2: 'alisson',
+        theme: 'theme-redes',
+        maxHp: 155,
+        intro: [
+          { speaker: 'DUDU & ALISSON', char: 'dudu', char2: 'alisson', text: `Chegou na Central de Redes, ${cast.heroName}! Nosso Firewall é impenetrável e o ping vai subir!` },
+          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Use "Port Scan" para derrubar o FIREWALL deles e "Estabilizar Rota" se o PING ficar alto. Com Firewall OFF e Ping baixo, use "Conexão Fibra"!' }
+        ],
+        winText: 'Conexão estabelecida sem perda de pacotes! Receba a Insígnia da Conexão!'
+      }
+    };
+    return table[area];
+  }
 
   const Battle = {
     area: null,
     bossHp: 140,
     bossMaxHp: 140,
     busy: false,
-    // Estados das 4 mecânicas especiais:
-    buggedMoveIdx: -1,      // Dev
-    atkBoost: 0,            // Dev
-    temp: 40,               // Manut
-    budget: 1000,           // Adm
-    market: 'ESTÁVEL',      // Adm (ALTA | ESTÁVEL | CRISE)
-    shieldTurn: false,      // Adm
-    firewall: true,         // Redes
-    fwDownTurns: 0,         // Redes
-    ping: 24,               // Redes
+    buggedMoveIdx: -1,
+    atkBoost: 0,
+    temp: 40,
+    budget: 1000,
+    market: 'ESTÁVEL',
+    shieldTurn: false,
+    firewall: true,
+    fwDownTurns: 0,
+    ping: 24,
     qteTimer: null,
     qtePos: 0,
     qteDir: 1,
     qteResolve: null,
 
     start(area) {
-      const data = BOSS_DATA[area];
+      const cast = getCast();
+      const data = getBossData(area);
       this.area = area;
       this.bossHp = data.maxHp;
       this.bossMaxHp = data.maxHp;
-      state.player.hp = state.player.maxHp; // Começa batalha restaurado
+      state.player.hp = state.player.maxHp;
       this.busy = false;
 
-      // Reset mecânicas
       this.buggedMoveIdx = -1;
       this.atkBoost = 0;
       this.temp = 42;
@@ -1286,18 +1923,19 @@
       this.ping = 25;
 
       state.mode = 'battle';
+      if (Sound.enabled) Sound.setBgm('battle');
       const overlay = document.getElementById('battleOverlay');
       const arena = document.getElementById('battleArena');
       arena.className = 'battle-arena ' + data.theme;
       document.getElementById('bossNameLabel').textContent = data.name;
+      syncCharacterUI();
 
-      // Render sprites na batalha
       renderPortrait('bossSpriteCanvas', data.char1, data.char2);
-      renderPortrait('playerSpriteCanvas', 'helena');
+      renderPortrait('playerSpriteCanvas', cast.heroKey);
 
       overlay.classList.add('active');
       this.updateUI();
-      this.setLog(`${data.name} desafiaram Helena!`);
+      this.setLog(`${data.name} desafiaram ${cast.heroName}!`);
       this.renderMoves();
     },
 
@@ -1411,26 +2049,28 @@
       this.finishPlayerTurn();
     },
 
-    // --- AÇÕES DEV ---
     devCleanCode() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       const dmg = 20 + this.atkBoost;
-      this.damageBoss(dmg, `Lucas usou Código Limpo! Causou ${dmg} de dano!`);
+      this.damageBoss(dmg, `${hero} usou Código Limpo! Causou ${dmg} de dano!`);
     },
     devRefactor() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       this.atkBoost = Math.min(18, this.atkBoost + 6);
-      this.damageBoss(12 + this.atkBoost, `Lucas refatorou o código! Ataque subiu e causou ${12 + this.atkBoost} de dano!`);
+      this.damageBoss(12 + this.atkBoost, `${hero} refatorou o código! Ataque subiu e causou ${12 + this.atkBoost} de dano!`);
     },
     devDebug() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       Sound.heal();
       this.buggedMoveIdx = -1;
       state.player.hp = Math.min(state.player.maxHp, state.player.hp + 22);
-      this.setLog('Lucas usou Debugar! Bugs removidos e recuperou +22 HP!');
+      this.setLog(`${hero} usou Debugar! Bugs removidos e recuperou +22 HP!`);
       this.updateUI();
       this.finishPlayerTurn();
     },
@@ -1474,22 +2114,23 @@
       };
     },
 
-    // --- AÇÕES MANUTENÇÃO ---
     manutAttack(baseDmg, tempDelta, name) {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       this.temp = Math.max(30, Math.min(100, this.temp + tempDelta));
       let dmg = baseDmg;
       if (this.temp >= 85 && Math.random() < 0.35) {
         Sound.error();
-        this.setLog(`Superaquecimento (${this.temp}°C)! Lucas perdeu precisão e errou ${name}!`);
+        this.setLog(`Superaquecimento (${this.temp}°C)! ${hero} perdeu precisão e errou ${name}!`);
         this.updateUI();
         this.finishPlayerTurn();
         return;
       }
-      this.damageBoss(dmg, `Lucas usou ${name}! ${dmg} de dano (Temp: ${this.temp}°C).`);
+      this.damageBoss(dmg, `${hero} usou ${name}! ${dmg} de dano (Temp: ${this.temp}°C).`);
     },
     manutOverclock() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       const safeBonus = this.temp <= 62 ? 12 : 0;
@@ -1499,7 +2140,7 @@
         dmg,
         safeBonus > 0
           ? `❄️ OVERCLOCK SEGURO! Dano massivo de ${dmg}! (Temp subiu para ${this.temp}°C)`
-          : `Lucas usou Overclock Turbo! ${dmg} de dano! (Temp: ${this.temp}°C)`,
+          : `${hero} usou Overclock Turbo! ${dmg} de dano! (Temp: ${this.temp}°C)`,
         safeBonus > 0
       );
     },
@@ -1514,14 +2155,15 @@
       this.finishPlayerTurn();
     },
 
-    // --- AÇÕES ADMINISTRAÇÃO ---
     admPitch() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       this.budget += 150;
-      this.damageBoss(15, 'Lucas fez um Pitch Rápido! Causou 15 de dano e ganhou +R$ 150!');
+      this.damageBoss(15, `${hero} fez um Pitch Rápido! Causou 15 de dano e ganhou +R$ 150!`);
     },
     admROI() {
+      const hero = getCast().heroName;
       if (this.budget < 400) {
         Sound.error();
         this.setLog('Verba insuficiente (precisa de R$ 400)! Use Pitch Rápido ou Investir.');
@@ -1534,7 +2176,7 @@
       const dmg = 42 + bonus;
       this.damageBoss(
         dmg,
-        bonus > 0 ? `📈 ROI MÁXIMO EM ALTA! Dano incrível de ${dmg}!` : `Lucas disparou ROI Máximo! Causou ${dmg} de dano!`,
+        bonus > 0 ? `📈 ROI MÁXIMO EM ALTA! Dano incrível de ${dmg}!` : `${hero} disparou ROI Máximo! Causou ${dmg} de dano!`,
         bonus > 0
       );
     },
@@ -1571,7 +2213,6 @@
       this.finishPlayerTurn();
     },
 
-    // --- AÇÕES REDES ---
     redesFibra() {
       this.busy = true;
       this.renderMoves();
@@ -1595,12 +2236,13 @@
       this.damageBoss(14, '🔓 Port Scan concluído! Firewall derrubado por 2 turnos e 14 de dano!');
     },
     redesStabilize() {
+      const hero = getCast().heroName;
       this.busy = true;
       this.renderMoves();
       Sound.heal();
       this.ping = 20;
       state.player.hp = Math.min(state.player.maxHp, state.player.hp + 22);
-      this.setLog('Rota estabilizada! Ping caiu para 20ms e Lucas recuperou +22 HP!');
+      this.setLog(`Rota estabilizada! Ping caiu para 20ms e ${hero} recuperou +22 HP!`);
       this.updateUI();
       this.finishPlayerTurn();
     },
@@ -1611,7 +2253,6 @@
       this.damageBoss(dmg, `Pacote ICMP atravessou a rede! Causou ${dmg} de dano!`);
     },
 
-    // --- FLUXO DE TURNOS ---
     finishPlayerTurn() {
       if (this.bossHp <= 0) {
         setTimeout(() => this.victory(), 900);
@@ -1621,6 +2262,7 @@
     },
 
     bossTurn() {
+      const hero = getCast().heroName;
       let dmg = 14 + Math.floor(Math.random() * 7);
       let msg = '';
 
@@ -1630,7 +2272,7 @@
           dmg = 12;
           msg = `Falcão & Alysson lançaram BUG CRÍTICO! Um golpe foi corrompido e causou ${dmg} de dano!`;
         } else {
-          msg = `Falcão & Alysson usaram Loop Infinito! Lucas sofreu ${dmg} de dano!`;
+          msg = `Falcão & Alysson usaram Loop Infinito! ${hero} sofreu ${dmg} de dano!`;
         }
       } else if (this.area === 'manut') {
         this.temp = Math.min(100, this.temp + 14);
@@ -1663,7 +2305,7 @@
           this.ping = Math.min(360, this.ping + 180);
           msg = `Dudu & Alisson dispararam Ataque DDoS! Ping subiu para ${this.ping}ms e ${dmg} de dano!`;
         } else {
-          msg = `Dudu & Alisson usaram Pacote Corrompido! Lucas sofreu ${dmg} de dano!`;
+          msg = `Dudu & Alisson usaram Pacote Corrompido! ${hero} sofreu ${dmg} de dano!`;
         }
       }
 
@@ -1683,37 +2325,41 @@
       }
     },
 
-  // --- AÇÕES BATALHA & CONEXÃO COM O GUIA LUCAS ---
     victory() {
+      const cast = getCast();
       Sound.fanfare();
+      if (Sound.enabled) Sound.setBgm('explore');
       const area = this.area;
-      const data = BOSS_DATA[area];
+      const data = getBossData(area);
       state.progress[area].boss = true;
       state.player.hp = state.player.maxHp;
+      Storage.save();
       document.getElementById('battleOverlay').classList.remove('active');
       updateHUD();
 
       const earned = countBadges();
       const lines = [
         { speaker: data.name, char: data.char1, char2: data.char2, text: data.winText },
-        { speaker: 'HELENA', char: 'helena', text: `Consegui a ${AREA_INFO[area].badge}! (${earned}/4 Insígnias)` }
+        { speaker: cast.heroUpper, char: cast.heroKey, text: `Consegui a ${AREA_INFO[area].badge}! (${earned}/4 Insígnias)` }
       ];
       if (earned === 4) {
         lines.push({
-          speaker: 'LUCAS',
-          char: 'lucas',
-          text: 'Helena, você conquistou TODAS as 4 Insígnias! Volte ao Pátio Central e venha falar comigo para assinar o seu contrato!'
+          speaker: cast.guideUpper,
+          char: cast.guideKey,
+          text: `${cast.heroName}, você conquistou TODAS as 4 Insígnias! Volte ao Pátio Central e venha falar comigo para assinar o seu contrato!`
         });
       }
       Dialogue.start(lines);
     },
 
     defeat() {
+      const cast = getCast();
       Sound.error();
+      if (Sound.enabled) Sound.setBgm('explore');
       document.getElementById('battleOverlay').classList.remove('active');
       state.player.hp = state.player.maxHp;
       Dialogue.start([
-        { speaker: 'LUCAS', char: 'lucas', text: 'Quase lá, Helena! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!' }
+        { speaker: cast.guideUpper, char: cast.guideKey, text: `Quase lá, ${cast.heroName}! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!` }
       ]);
     }
   };
@@ -1726,6 +2372,7 @@
   function openContractScreen() {
     state.mode = 'contract';
     hasSigned = false;
+    syncCharacterUI();
     document.getElementById('contractMsg').textContent = '';
     const canvas = document.getElementById('signatureCanvas');
     const ctx = canvas.getContext('2d');
@@ -1735,6 +2382,7 @@
 
   function setupSignaturePad() {
     const canvas = document.getElementById('signatureCanvas');
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     let drawing = false;
 
@@ -1784,13 +2432,16 @@
         document.getElementById('contractMsg').textContent = 'Por favor, assine no quadro acima antes de confirmar!';
         return;
       }
+      const cast = getCast();
       Sound.fanfare();
       state.contractSigned = true;
+      Storage.save();
+      syncCharacterUI();
       document.getElementById('contractOverlay').classList.remove('active');
       document.getElementById('hallOfFameOverlay').classList.add('active');
       state.mode = 'hof';
-      renderPortrait('hofLucas', 'lucas');
-      renderPortrait('hofHelena', 'helena');
+      renderPortrait('hofHeroCanvas', cast.heroKey);
+      renderPortrait('hofGuideCanvas', cast.guideKey);
       updateHUD();
     };
   }
@@ -1815,6 +2466,19 @@
       setTimeout(() => {
         fade.classList.remove('active');
         transitioning = false;
+
+        // Cena de boas-vindas ao entrar no Pátio da Escola pela primeira vez
+        if (toMap === 'courtyard' && !state.schoolIntroSeen) {
+          state.schoolIntroSeen = true;
+          const cast = getCast();
+          Storage.save();
+          Dialogue.start([
+            { speaker: cast.guideUpper, char: cast.guideKey, text: `Olá, ${cast.heroFullName}! Seja muito ${cast.welcomeWord.toLowerCase()} à EEEP Jaime Alencar de Oliveira!` },
+            { speaker: cast.heroUpper, char: cast.heroKey, text: `Oi, ${cast.guideName}! Acabei de chegar pela rua para conhecer o curso de Desenvolvimento de Sistemas.` },
+            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Eu vou ser seu guia pelo campus! Temos 4 áreas incríveis: Desenvolvimento, Manutenção, Administração e Redes.' },
+            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Em cada sala, conclua as 2 missões práticas e derrote a dupla de Chefes para ganhar as 4 Insígnias. Fale comigo aqui no pátio sempre que precisar!' }
+          ]);
+        }
       }, 150);
     }, 200);
   }
@@ -1833,11 +2497,10 @@
       const r = Math.floor(pt.y / TILE);
       if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;
       const tile = map.grid[r][c];
-      if (tile === 1 || tile === 3 || tile === 5 || tile === 7 || tile === 8) return true;
+      if (tile === 1 || tile === 3 || tile === 5 || tile === 7 || tile === 8 || tile === 10 || tile === 11) return true;
 
-      // Colisão com NPCs, Chefes e Objetos Especiais (como o Sofá)
       for (const ent of map.entities) {
-        if (ent.type === 'sign') continue;
+        if (ent.type === 'sign' || ent.type === 'poster' || ent.type === 'shower' || ent.type === 'doom_pc') continue;
         if (ent.type === 'sofa') {
           const sx = ent.x * TILE;
           const sy = ent.y * TILE;
@@ -1869,6 +2532,7 @@
     }
     if (state.mode !== 'explore') return;
 
+    const cast = getCast();
     const map = MAPS[state.currentMap];
     const cx = state.player.x + state.player.w / 2;
     const cy = state.player.y + state.player.h / 2;
@@ -1878,9 +2542,8 @@
     if (state.player.dir === 'left') fx -= 24;
     if (state.player.dir === 'right') fx += 24;
 
-    // Procura entidade próxima à frente ou ao redor
     let target = null;
-    let bestDist = 42;
+    let bestDist = 44;
     for (const ent of map.entities) {
       if (ent.type === 'sofa') {
         const sx = ent.x * TILE;
@@ -1907,14 +2570,110 @@
 
     if (!target) return;
 
-    if (target.type === 'guide') {
-      talkToHelena();
+    if (target.type === 'shower') {
+      Sound.shower();
+      state.showered = true;
+      state.player.hp = state.player.maxHp;
+      updateHUD();
+      Storage.save();
+      Dialogue.start([
+        { speaker: 'CHUVEIRO', char: cast.heroKey, text: 'Splashhh! Banho tomado e energia 100% renovada! Agora você já está pronto para sair pela porta e ir para a EEEP!' }
+      ]);
+    } else if (target.type === 'poster') {
+      Dialogue.start([
+        { speaker: target.title, char: cast.heroKey, text: target.text }
+      ]);
+    } else if (target.type === 'gta') {
+      Dialogue.start([
+        {
+          speaker: 'MICHAEL DE SANTA',
+          char: 'michael',
+          text: 'Inacreditável... Mais de dez anos carregando Los Santos nas costas, e agora a Rockstar troca a gente por esse casal novo, Lucia e Jason, lá em Vice City!'
+        },
+        {
+          speaker: 'FRANKLIN CLINTON',
+          char: 'franklin',
+          text: 'Ah, qual é, Mike! A gente já fez nossa grana e viveu o topo. Deixa o Jason e a Lucia correrem atrás do corre deles agora — pelo menos ninguém mais liga pedindo favor toda hora!'
+        },
+        {
+          speaker: 'TREVOR PHILIPS',
+          char: 'trevor',
+          text: 'LUCIA E JASON?! EU VOU INVADIR VICE CITY DE HELICÓPTERO E MOSTRAR QUEM É O VERDADEIRO PROTAGONISTA DESSA FRANQUIA!!'
+        }
+      ]);
+    } else if (target.type === 'micael') {
+      Sound.select();
+      Dialogue.start([
+        {
+          speaker: 'MICAEL JAQUISON',
+          char: 'micael',
+          text: 'Hee-hee! Olá jovem! Eu sou o Micael Jaquison... Meu maior sonho sempre foi subir nos palcos do mundo inteiro e me tornar o Rei do Pop!'
+        },
+        {
+          speaker: 'MICAEL JAQUISON',
+          char: 'micael',
+          text: 'Enquanto treino meu Moonwalk aqui na calçada, te desejo boa sorte lá na escola! Shamone!'
+        }
+      ]);
+    } else if (target.type === 'david') {
+      if (!state.hasBurrito) {
+        Sound.success();
+        state.hasBurrito = true;
+        syncCharacterUI();
+        updateHUD();
+        Storage.save();
+        Dialogue.start([
+          {
+            speaker: 'DAVID — ARRIBA SR CARLOS',
+            char: 'david',
+            text: `¡Hola, ${cast.heroName}! Bem-vindo ao Arriba Sr Carlos! Eu sou o David.`
+          },
+          {
+            speaker: 'DAVID — ARRIBA SR CARLOS',
+            char: 'david',
+            text: 'Toma aqui por conta da casa o nosso lendário SUPER BURRITO CALIFORNIANO! Você pode comer quando quiser pelo botão [🌯 COMER] lá em cima — ele te dá 1,1x de velocidade por tempo ilimitado!'
+          }
+        ]);
+      } else if (!state.burritoActive) {
+        Dialogue.start([
+          {
+            speaker: 'DAVID — ARRIBA SR CARLOS',
+            char: 'david',
+            text: 'O Super Burrito Californiano já está com você! Clique no botão [🌯 COMER] no topo da tela para ativar seus 1,1x de velocidade ilimitados!'
+          }
+        ]);
+      } else {
+        Dialogue.start([
+          {
+            speaker: 'DAVID — ARRIBA SR CARLOS',
+            char: 'david',
+            text: 'Dá pra ver que o Super Burrito Californiano já bateu! Você está voando baixo com 1,1x de velocidade!'
+          }
+        ]);
+      }
+    } else if (target.type === 'cafeteria_staff') {
+      Sound.heal();
+      state.player.hp = state.player.maxHp;
+      updateHUD();
+      Dialogue.start([
+        {
+          speaker: target.name,
+          char: 'npc',
+          text: `Bom apetite, ${cast.heroName}! Servi um prato reforçado do refeitório da EEEP. Sua energia foi 100% restaurada!`
+        }
+      ]);
+    } else if (target.type === 'student') {
+      Dialogue.start([
+        { speaker: target.name, char: target.char || 'npc', text: target.text }
+      ]);
+    } else if (target.type === 'guide') {
+      talkToGuide();
     } else if (target.type === 'sofa') {
       const isDamaged = state.player.hp < 100;
       if (isDamaged) {
         Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: 'helena', text: 'Você se acomoda no macio e elegante sofá de couro vermelho da Administração. O descanso revitalizou suas forças!' },
-          { speaker: 'SISTEMA', char: 'helena', text: '✨ Seu HP foi totalmente recuperado (100 HP)!' }
+          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Você se acomoda no macio e elegante sofá de couro vermelho da Administração. O descanso revitalizou suas forças!' },
+          { speaker: 'SISTEMA', char: cast.heroKey, text: '✨ Seu HP foi totalmente recuperado (100 HP)!' }
         ], () => {
           Sound.heal();
           state.player.hp = 100;
@@ -1922,34 +2681,43 @@
         });
       } else {
         Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: 'helena', text: 'Um clássico e aconchegante sofá de couro vermelho com manta listrada e capitonê. Um lugar perfeito para reuniões e descanso na Gestão!' }
+          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Um clássico e aconchegante sofá de couro vermelho com manta listrada e capitonê. Um lugar perfeito para reuniões e descanso na Gestão!' }
         ]);
       }
     } else if (target.type === 'sign' || target.type === 'swing') {
-      Dialogue.start([{ speaker: target.type === 'swing' ? 'BALANÇO DA ESCOLA' : 'PLACA DA ESCOLA', char: 'helena', text: target.text }]);
+      Dialogue.start([{ speaker: target.title || 'PLACA DA ESCOLA', char: cast.heroKey, text: target.text }]);
+    } else if (target.type === 'doom_pc') {
+      const cast = getCast();
+      Dialogue.start([
+        {
+          speaker: 'PC RETRÔ DO LABORATÓRIO',
+          char: cast.heroKey,
+          text: 'Alguém deixou um terminal MS-DOS aberto rodando DOOM.EXE (1993) nesse computador!'
+        }
+      ], () => {
+        DoomGame.start();
+      });
     } else if (target.type === 'mission') {
       startMinigame(target.area, target.mNum);
     } else if (target.type === 'boss') {
       const prog = state.progress[target.area];
+      const bData = getBossData(target.area);
       if (prog.boss) {
-        const bData = BOSS_DATA[target.area];
         Dialogue.start([
-          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: 'Você já venceu nosso desafio e conquistou nossa Insígnia! Parabéns, Helena!' }
+          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Você já venceu nosso desafio e conquistou nossa Insígnia! Parabéns, ${cast.heroName}!` }
         ]);
       } else if (!prog.m1 || !prog.m2) {
-        const bData = BOSS_DATA[target.area];
         Dialogue.start([
-          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: 'Calma lá, Helena! Antes de nos enfrentar, conclua as 2 missões desta área com os monitores da sala!' }
+          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Calma lá, ${cast.heroName}! Antes de nos enfrentar, conclua as 2 missões desta área com os monitores da sala!` }
         ]);
       } else {
-        const bData = BOSS_DATA[target.area];
         Dialogue.start(bData.intro, () => Battle.start(target.area));
       }
     }
   }
 
   /* ==========================================================================
-     11. RENDERIZAÇÃO DO MAPA TOP-DOWN (ESTILO POKÉMON FIRERED)
+     11. RENDERIZAÇÃO DOS CENÁRIOS TOP-DOWN (CASA, RUA, RESTAURANTE E ESCOLA)
   ========================================================================== */
   const canvas = document.getElementById('gameCanvas');
   canvas.width = CANVAS_WIDTH;
@@ -1957,22 +2725,250 @@
   const ctx = canvas.getContext('2d');
   let animTick = 0;
 
+  function drawHouseDecorations() {
+    // 1. Pôster Pink Floyd (coluna 4, linha 0)
+    const pfX = 4 * TILE + 4;
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(pfX, 4, 24, 24);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeRect(pfX, 4, 24, 24);
+    // Prisma + Arco-íris
+    ctx.strokeStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(pfX + 12, 8);
+    ctx.lineTo(pfX + 6, 22);
+    ctx.lineTo(pfX + 18, 22);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(pfX + 16, 14, 6, 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(pfX + 16, 16, 6, 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(pfX + 16, 18, 6, 2);
+
+    // 2. Pôster Nirvana (coluna 5, linha 0)
+    const nvX = 5 * TILE + 4;
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(nvX, 4, 24, 24);
+    ctx.strokeStyle = '#facc15';
+    ctx.strokeRect(nvX, 4, 24, 24);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(nvX + 12, 16, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillRect(nvX + 9, 13, 2, 2);
+    ctx.fillRect(nvX + 13, 13, 2, 2);
+    ctx.fillRect(nvX + 9, 18, 6, 1);
+
+    // 3. Pôster Radiohead (coluna 6, linha 0)
+    const rhX = 6 * TILE + 4;
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(rhX, 4, 24, 24);
+    ctx.strokeStyle = '#a855f7';
+    ctx.strokeRect(rhX, 4, 24, 24);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(rhX + 5, 8, 14, 6);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(rhX + 7, 17, 10, 5);
+
+    // 4. Cama Indie (colunas 1..2, linhas 1..2)
+    ctx.fillStyle = '#312e81';
+    ctx.fillRect(1 * TILE + 2, 1 * TILE + 2, 60, 58);
+    ctx.fillStyle = '#6d28d9';
+    ctx.fillRect(1 * TILE + 5, 1 * TILE + 22, 54, 34);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(1 * TILE + 8, 1 * TILE + 6, 22, 12);
+    ctx.fillRect(1 * TILE + 34, 1 * TILE + 6, 22, 12);
+
+    // 5. Mesa de PC Indie / Vitrola (coluna 1, linhas 6..7)
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(1 * TILE + 2, 6 * TILE + 2, 28, 60);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(1 * TILE + 6, 6 * TILE + 8, 18, 16);
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(1 * TILE + 8, 6 * TILE + 10, 14, 10);
+    // Vitrola + Vinil
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(1 * TILE + 15, 7 * TILE + 14, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.arc(1 * TILE + 15, 7 * TILE + 14, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6. Tapete redondo indie no centro do quarto
+    ctx.fillStyle = 'rgba(139, 92, 246, 0.35)';
+    ctx.beginPath();
+    ctx.arc(4.5 * TILE, 5 * TILE, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. Pia e Vaso Sanitário do Banheiro (coluna 13)
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(13 * TILE + 4, 1 * TILE + 4, 24, 22);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(13 * TILE + 8, 1 * TILE + 8, 16, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(13 * TILE + 6, 4 * TILE + 4, 20, 22);
+  }
+
+  function drawStreetFacade() {
+    // 1. Casa do Jogador (colunas 0..3, linhas 0..2)
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(4, 12, 120, 84);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(0, 4, 128, 18);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(18, 36, 26, 22);
+    ctx.strokeStyle = '#78350f';
+    ctx.strokeRect(18, 36, 26, 22);
+
+    // 2. Restaurante "Arriba Sr Carlos" (colunas 4..8, linhas 0..2)
+    ctx.fillStyle = '#ffedd5';
+    ctx.fillRect(134, 10, 154, 86);
+    // Toldo listrado laranja/vermelho/amarelo
+    for (let sx = 132; sx < 288; sx += 16) {
+      ctx.fillStyle = ((sx / 16) % 2 === 0) ? '#dc2626' : '#facc15';
+      ctx.fillRect(sx, 6, 16, 16);
+    }
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(148, 28, 126, 18);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('🌮 ARRIBA SR CARLOS', 211, 40);
+
+    // 3. Fachada da EEEP Jaime Alencar (colunas 9..14, linhas 0..2 - inspirada no seu JSON!)
+    // Edifício retangular branco com brises cinzas e bloco escuro "EDUCAÇÃO PROFISSIONAL"
+    ctx.fillStyle = '#F5F7FA';
+    ctx.fillRect(294, 6, 182, 90);
+    // Brises horizontais cinzas no topo
+    ctx.fillStyle = '#8C929A';
+    for (let by = 10; by <= 24; by += 5) {
+      ctx.fillRect(298, by, 174, 2);
+    }
+    // Bloco frontal escuro com letreiro "EDUCAÇÃO PROFISSIONAL"
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(326, 30, 138, 24);
+    ctx.fillStyle = '#F5F7FA';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('EDUCAÇÃO PROFISSIONAL', 395, 45);
+    // Rampa vermelha vibrante e gradil verde escuro
+    ctx.fillStyle = '#C82333';
+    ctx.fillRect(344, 62, 46, 34);
+    ctx.fillStyle = '#1E7E34';
+    ctx.fillRect(294, 84, 52, 12);
+    ctx.fillRect(390, 84, 86, 12);
+    ctx.textAlign = 'left';
+  }
+
+  function drawSchoolInteriorProps(theme) {
+    ctx.save();
+    if (theme === 'courtyard') {
+      // Pilares brancos com detalhe verde EEEP e faixa horizontal vermelha com extintor
+      const pillars = [1, 5, 9, 13];
+      pillars.forEach(c => {
+        const px = c * TILE + 8;
+        ctx.fillStyle = '#F5F7FA';
+        ctx.fillRect(px, 4, 16, 26);
+        ctx.fillStyle = '#C82333';
+        ctx.fillRect(px, 16, 16, 4);
+      });
+      // Extintor de incêndio na coluna 11
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(11 * TILE + 12, 10, 8, 14);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(11 * TILE + 14, 7, 4, 3);
+    } else if (theme === 'corridor') {
+      // Escadaria central vermelha/cinza subindo para o 2º andar (colunas 6..8, linha 0)
+      for (let step = 0; step < 5; step++) {
+        ctx.fillStyle = step % 2 === 0 ? '#cbd5e1' : '#94a3b8';
+        ctx.fillRect(6 * TILE + 2, 2 + step * 6, 3 * TILE - 4, 5);
+      }
+      // Corrimãos tubulares vermelhos na escada
+      ctx.fillStyle = '#C82333';
+      ctx.fillRect(6 * TILE, 0, 3, TILE);
+      ctx.fillRect(9 * TILE - 3, 0, 3, TILE);
+      ctx.fillRect(7 * TILE + 14, 0, 3, TILE);
+    } else if (theme === 'corridor2f') {
+      // Guarda-corpos tubulares vermelhos da passarela do 2º andar (linhas 6..8)
+      ctx.fillStyle = '#C82333';
+      ctx.fillRect(1 * TILE, 6 * TILE + 6, 4 * TILE, 4);
+      ctx.fillRect(10 * TILE, 6 * TILE + 6, 4 * TILE, 4);
+      // Vão aberto mostrando o pátio central lá embaixo
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(1 * TILE, 7 * TILE, 4 * TILE, 2 * TILE);
+      ctx.fillRect(10 * TILE, 7 * TILE, 4 * TILE, 2 * TILE);
+      ctx.fillStyle = '#1E7E34';
+      ctx.beginPath();
+      ctx.arc(3 * TILE, 8 * TILE, 12, 0, Math.PI * 2);
+      ctx.arc(12 * TILE, 8 * TILE, 12, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === 'cafeteria') {
+      // Estrutura metálica verde-escura no teto + cobogós brancos ao fundo
+      ctx.fillStyle = '#1E7E34';
+      ctx.fillRect(TILE, 2, 13 * TILE, 6);
+      for (let bx = 2 * TILE; bx < 13 * TILE; bx += 2 * TILE) {
+        ctx.fillRect(bx, 2, 4, 24);
+      }
+      // Cobogós vazados (paredes ventiladas) na direita
+      ctx.fillStyle = '#F5F7FA';
+      ctx.fillRect(13 * TILE + 6, 6, 20, 22);
+      ctx.fillStyle = '#38bdf8';
+      for (let cy = 8; cy < 26; cy += 5) {
+        ctx.fillRect(13 * TILE + 9, cy, 5, 3);
+        ctx.fillRect(13 * TILE + 17, cy, 5, 3);
+      }
+    }
+    ctx.restore();
+  }
+
   function drawTile(c, r, tile, theme) {
     const x = c * TILE;
     const y = r * TILE;
 
-    // Fundo base (chão)
-    if (theme === 'courtyard') {
-      // Chão de madeira rústica e aconchegante para substituir o tom branco
-      ctx.fillStyle = (c + r) % 2 === 0 ? '#b45309' : '#92400e';
-      ctx.fillRect(x, y, TILE, TILE);
-      // Linhas da tábua de madeira
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(x, y + TILE - 4, TILE, 4);
-      if (c % 2 === 0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.12)';
-        ctx.fillRect(x + TILE / 2 - 1, y, 2, TILE - 4);
+    if (theme === 'house') {
+      if (c >= 9) {
+        ctx.fillStyle = (c + r) % 2 === 0 ? '#e0f2fe' : '#bae6fd';
+      } else {
+        ctx.fillStyle = (c + r) % 2 === 0 ? '#d97706' : '#b45309';
       }
+      ctx.fillRect(x, y, TILE, TILE);
+    } else if (theme === 'street') {
+      if (tile === 9) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(x, y, TILE, TILE);
+        if (r === 6) {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(x + 6, y + TILE - 2, 20, 3);
+        }
+      } else {
+        ctx.fillStyle = (c + r) % 2 === 0 ? '#cbd5e1' : '#94a3b8';
+        ctx.fillRect(x, y, TILE, TILE);
+      }
+    } else if (theme === 'restaurant') {
+      ctx.fillStyle = (c + r) % 2 === 0 ? '#fef3c7' : '#fed7aa';
+      ctx.fillRect(x, y, TILE, TILE);
+    } else if (theme === 'courtyard') {
+      // Piso intertravado cinza claro da EEEP (do JSON)
+      ctx.fillStyle = (c + r) % 2 === 0 ? '#e2e8f0' : '#cbd5e1';
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.25)';
+      ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+    } else if (theme === 'corridor' || theme === 'corridor2f') {
+      // Piso cerâmico claro dos corredores da EEEP
+      ctx.fillStyle = (c + r) % 2 === 0 ? '#F5F7FA' : '#e2e8f0';
+      ctx.fillRect(x, y, TILE, TILE);
+    } else if (theme === 'cafeteria') {
+      // Piso de cimento queimado / cerâmica cinza em placas grandes
+      ctx.fillStyle = (c + r) % 2 === 0 ? '#cbd5e1' : '#b8c2cc';
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+    } else if (theme === 'library') {
+      ctx.fillStyle = (c + r) % 2 === 0 ? '#f3e8ff' : '#e9d5ff';
+      ctx.fillRect(x, y, TILE, TILE);
     } else if (theme === 'dev') {
       ctx.fillStyle = (c + r) % 2 === 0 ? '#dbeafe' : '#cfe2ff';
       ctx.fillRect(x, y, TILE, TILE);
@@ -1987,9 +2983,36 @@
       ctx.fillRect(x, y, TILE, TILE);
     }
 
-    // Detalhes de cada tipo de tile
-    if (tile === 2) {
-      // Grama vibrante estilo FireRed
+    if (tile === 10) {
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+      ctx.fillStyle = '#7dd3fc';
+      const drop = (animTick % 16);
+      ctx.fillRect(x + 8, y + 6 + (drop % 14), 2, 5);
+      ctx.fillRect(x + 16, y + 10 + ((drop + 6) % 14), 2, 5);
+      ctx.fillRect(x + 22, y + 6 + ((drop + 11) % 14), 2, 5);
+    } else if (tile === 11) {
+      if (theme === 'courtyard') {
+        // Bancos quadrados de alvenaria branca com assento de madeira escura
+        ctx.fillStyle = '#F5F7FA';
+        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x + 5, y + 5, TILE - 10, TILE - 10);
+      } else if (theme === 'cafeteria') {
+        // Mesas retangulares claras com cadeiras verde-água (turquesa)
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + 2, y + 6, TILE - 4, TILE - 12);
+        ctx.fillStyle = '#14b8a6';
+        ctx.fillRect(x + 6, y + 1, 8, 4);
+        ctx.fillRect(x + 18, y + 1, 8, 4);
+        ctx.fillRect(x + 6, y + TILE - 5, 8, 4);
+        ctx.fillRect(x + 18, y + TILE - 5, 8, 4);
+      } else {
+        // Mesas de estudo da biblioteca
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(x + 2, y + 4, TILE - 4, TILE - 8);
+      }
+    } else if (tile === 2) {
       ctx.fillStyle = '#4ade80';
       ctx.fillRect(x, y, TILE, TILE);
       ctx.fillStyle = '#16a34a';
@@ -1997,16 +3020,15 @@
       ctx.fillRect(x + 18, y + 18, 4, 6);
       ctx.fillRect(x + 12, y + 4, 3, 5);
     } else if (tile === 1) {
-      if (theme === 'courtyard') {
-        // Árvore / Muro escolar
-        ctx.fillStyle = '#15803d';
+      if (['courtyard', 'corridor', 'corridor2f', 'cafeteria', 'library'].includes(theme)) {
+        // Paredes brancas da EEEP com faixa vermelha característica
+        ctx.fillStyle = '#F5F7FA';
         ctx.fillRect(x, y, TILE, TILE);
-        ctx.fillStyle = '#166534';
-        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 8);
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(x + 6, y + 4, TILE - 12, 10);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x, y + TILE - 5, TILE, 5);
+        ctx.fillStyle = '#C82333';
+        ctx.fillRect(x, y + 14, TILE, 4);
       } else {
-        // Parede interna de laboratório
         ctx.fillStyle = '#334155';
         ctx.fillRect(x, y, TILE, TILE);
         ctx.fillStyle = '#1e293b';
@@ -2015,10 +3037,38 @@
         ctx.fillRect(x + 2, y + 2, TILE - 4, 4);
       }
     } else if (tile === 3) {
-      // Mobília temática da sala
       ctx.fillStyle = '#475569';
       ctx.fillRect(x + 2, y + 4, TILE - 4, TILE - 6);
-      if (theme === 'dev') {
+      if (theme === 'restaurant') {
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(x + 4, y + 6, TILE - 8, TILE - 10);
+      } else if (theme === 'corridor' || theme === 'corridor2f') {
+        // Lockers (armários cinzas) nos corredores
+        ctx.fillStyle = '#8C929A';
+        ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 5);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(x + 15, y + 4, 2, TILE - 7);
+        ctx.fillRect(x + 7, y + 8, 5, 2);
+        ctx.fillRect(x + 20, y + 8, 5, 2);
+      } else if (theme === 'cafeteria') {
+        // Balcão térmico de merenda
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(x + 2, y + 4, TILE - 4, TILE - 6);
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(x + 6, y + 8, TILE - 12, 10);
+      } else if (theme === 'library') {
+        // Estantes de livros coloridos
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(x + 5, y + 6, 4, 8);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(x + 11, y + 6, 4, 8);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(x + 17, y + 6, 4, 8);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + 23, y + 6, 4, 8);
+      } else if (theme === 'dev') {
         ctx.fillStyle = '#0ea5e9';
         ctx.fillRect(x + 6, y + 7, TILE - 12, 11);
       } else if (theme === 'manut') {
@@ -2035,39 +3085,32 @@
         ctx.fillRect(x + 18, y + 10, 4, 4);
       }
     } else if (tile === 4) {
-      // Porta de madeira detalhada com maçaneta dourada (abre ao pisar)
       ctx.fillStyle = '#78350f';
       ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 2);
-      // Painel interno da porta
       ctx.fillStyle = '#92400e';
       ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 8);
-      // Maçaneta dourada
       ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
       ctx.arc(x + TILE - 8, y + TILE / 2, 3, 0, Math.PI * 2);
       ctx.fill();
-      // Detalhe de luz / brilho superior
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fillRect(x + 6, y + 6, TILE - 12, 3);
     } else if (tile === 6) {
-      // Caminho verde natural (combinando com a grama do exterior/escola)
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
-      ctx.fillStyle = '#16a34a';
-      ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(x + 10, y + 10, TILE - 20, 2);
-    } else if (tile === 7) {
-      // Balanço (Assento de madeira com cordas)
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(x + 6, y + 2, 3, TILE - 4);
-      ctx.fillRect(x + TILE - 9, y + 2, 3, TILE - 4);
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(x + 4, y + 16, TILE - 8, 8);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(x + 12, y + 8, 8, 8); // Ícone de assento interativo
+      if (['courtyard', 'corridor', 'corridor2f'].includes(theme)) {
+        // Faixa lateral de piso vermelho sob as marquises (do JSON)
+        ctx.fillStyle = '#C82333';
+        ctx.fillRect(x, y, TILE, TILE);
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+      } else {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(x + 10, y + 10, TILE - 20, 2);
+      }
     } else if (tile === 8) {
-      // Árvore com tronco sólido e copa verde exuberante
       ctx.fillStyle = '#78350f';
       ctx.fillRect(x + 10, y + 18, 12, 14);
       ctx.fillStyle = '#15803d';
@@ -2172,42 +3215,31 @@
     ctx.restore();
   }
 
-  /* ==========================================================================
-     SOFÁ RETRÔ DA SALA DE ADMINISTRAÇÃO (ESTILO POKÉMON FIRERED / TOP-DOWN 2D)
-  ========================================================================== */
   function drawPixelSofa(ctx, x, y) {
     ctx.save();
     ctx.translate(x, y);
 
-    // 1. Sombra suave no chão (estilo Pokémon GBA)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
     ctx.fillRect(4, 28, 56, 4);
     ctx.fillRect(8, 31, 48, 2);
 
-    // 2. Pezinhos de madeira escura
     ctx.fillStyle = '#3b1d11';
     ctx.fillRect(4, 27, 4, 3);
     ctx.fillRect(30, 27, 4, 3);
     ctx.fillRect(56, 27, 4, 3);
 
-    // 3. Contorno externo escuro do sofá (estilo clássico FireRed)
     ctx.fillStyle = '#2b0b12';
     ctx.fillRect(2, 4, 60, 24);
 
-    // 4. Encosto do sofá (duas almofadas altas com capitonê)
-    // Base do encosto
     ctx.fillStyle = '#7f1d1d';
     ctx.fillRect(4, 5, 56, 12);
 
-    // Almofada esquerda do encosto
     ctx.fillStyle = '#b91c1c';
     ctx.fillRect(5, 6, 26, 10);
-    // Realce de luz no topo do encosto esquerdo
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(6, 6, 24, 2);
     ctx.fillStyle = '#fca5a5';
     ctx.fillRect(8, 6, 10, 1);
-    // Botões capitonê da almofada esquerda
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(11, 10, 3, 3);
     ctx.fillRect(21, 10, 3, 3);
@@ -2215,15 +3247,12 @@
     ctx.fillRect(12, 10, 1, 1);
     ctx.fillRect(22, 10, 1, 1);
 
-    // Almofada direita do encosto
     ctx.fillStyle = '#b91c1c';
     ctx.fillRect(33, 6, 26, 10);
-    // Realce de luz no topo do encosto direito
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(34, 6, 24, 2);
     ctx.fillStyle = '#fca5a5';
     ctx.fillRect(36, 6, 10, 1);
-    // Botões capitonê da almofada direita
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(39, 10, 3, 3);
     ctx.fillRect(49, 10, 3, 3);
@@ -2231,40 +3260,29 @@
     ctx.fillRect(40, 10, 1, 1);
     ctx.fillRect(50, 10, 1, 1);
 
-    // Divisória / costura central do encosto
     ctx.fillStyle = '#2b0b12';
     ctx.fillRect(31, 5, 2, 12);
 
-    // 5. Assentos do sofá (duas almofadas macias vistas de cima)
-    // Sombra entre encosto e assento
     ctx.fillStyle = '#450a0a';
     ctx.fillRect(4, 16, 56, 2);
 
-    // Assento esquerdo
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(5, 18, 26, 9);
-    // Brilho na almofada esquerda
     ctx.fillStyle = '#f87171';
     ctx.fillRect(7, 18, 22, 1);
-    // Sombra na borda frontal
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(5, 25, 26, 2);
 
-    // Assento direito
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(33, 18, 26, 9);
-    // Brilho na almofada direita
     ctx.fillStyle = '#f87171';
     ctx.fillRect(35, 18, 22, 1);
-    // Sombra na borda frontal
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(33, 25, 26, 2);
 
-    // Divisória central dos assentos
     ctx.fillStyle = '#2b0b12';
     ctx.fillRect(31, 16, 2, 11);
 
-    // 6. Braço esquerdo arredondado
     ctx.fillStyle = '#2b0b12';
     ctx.fillRect(1, 8, 5, 19);
     ctx.fillStyle = '#991b1b';
@@ -2274,20 +3292,16 @@
     ctx.fillStyle = '#fca5a5';
     ctx.fillRect(3, 9, 1, 1);
 
-    // 7. Braço direito com mantinha decorativa (homenagem à imagem de referência)
     ctx.fillStyle = '#2b0b12';
     ctx.fillRect(58, 8, 5, 19);
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(59, 9, 3, 17);
 
-    // Manta em linho claro com listra vermelha
     ctx.fillStyle = '#fef9c3';
     ctx.fillRect(58, 10, 4, 11);
-    // Listras vermelhas da manta
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(58, 13, 4, 1);
     ctx.fillRect(58, 17, 4, 1);
-    // Franja da manta
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(59, 21, 2, 2);
 
@@ -2295,22 +3309,42 @@
   }
 
   function renderGame() {
+    const cast = getCast();
     const map = MAPS[state.currentMap];
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 1. Tiles
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         drawTile(c, r, map.grid[r][c], map.theme);
       }
     }
-    if (map.theme !== 'courtyard') drawRoomDecorations(map.theme);
 
-    // 2. Renderiza Entidades e Jogador ordenados por profundidade Y (efeito de profundidade 2.5D)
+    if (map.theme === 'house') {
+      drawHouseDecorations();
+    } else if (map.theme === 'street') {
+      drawStreetFacade();
+    } else if (['courtyard', 'corridor', 'corridor2f', 'cafeteria'].includes(map.theme)) {
+      drawSchoolInteriorProps(map.theme);
+    } else if (['dev', 'manut', 'adm', 'redes'].includes(map.theme)) {
+      drawRoomDecorations(map.theme);
+    }
+
     const renderList = [];
 
     map.entities.forEach(ent => {
-      if (ent.type === 'sign') return;
+      if (ent.type === 'sign' || ent.type === 'poster' || ent.type === 'shower') return;
+      if (ent.type === 'doom_pc') {
+        renderList.push({
+          y: ent.y * TILE + 26,
+          draw: () => {
+            // Tela verde/vermelha piscando no monitor do PC
+            ctx.fillStyle = animTick % 20 < 10 ? '#dc2626' : '#f97316';
+            ctx.fillRect(ent.x * TILE + 7, ent.y * TILE + 8, TILE - 14, 9);
+            drawFloatingTag(ent.x * TILE + 16, ent.y * TILE - 4, '🖥️ DOOM.EXE', '#991b1b', '#fde047');
+          }
+        });
+        return;
+      }
       if (ent.type === 'sofa') {
         renderList.push({
           y: ent.y * TILE + 28,
@@ -2333,33 +3367,36 @@
           }
         });
       } else {
+        const entityChar = ent.type === 'guide' ? cast.guideKey : ent.char;
         renderList.push({
           y: ey + 24,
           draw: () => {
-            drawPixelChar(ctx, ex + 2, ey + 2, 28, ent.char, 'down', 0);
+            drawPixelChar(ctx, ex + 2, ey + 2, 28, entityChar, 'down', 0);
             if (ent.type === 'guide') {
               const allDone = countBadges() === 4 && !state.contractSigned;
-              drawFloatingTag(ex + 16, ey - 4, allDone ? '★ CONTRATO!' : 'LUCAS', allDone ? '#ca8a04' : '#2563eb');
+              drawFloatingTag(ex + 16, ey - 4, allDone ? '★ CONTRATO!' : cast.guideUpper, allDone ? '#ca8a04' : '#2563eb');
             } else if (ent.type === 'mission') {
               const done = state.progress[ent.area]['m' + ent.mNum];
               drawFloatingTag(ex + 16, ey - 4, done ? `✓ M${ent.mNum}` : `! MISSÃO ${ent.mNum}`, done ? '#15803d' : '#2563eb');
+            } else if (ent.type === 'david') {
+              drawFloatingTag(ex + 16, ey - 4, state.hasBurrito ? '🌯 DAVID' : '🌯 BURRITO GRÁTIS!', '#ea580c');
+            } else if (ent.type === 'cafeteria_staff') {
+              drawFloatingTag(ex + 16, ey - 4, '🍲 MERENDA', '#16a34a');
             }
           }
         });
       }
     });
 
-    // 3. Jogador (Helena)
+    // Jogador dinâmico (Lucas ou Helena)
     renderList.push({
       y: state.player.y + state.player.h,
-      draw: () => drawPixelChar(ctx, state.player.x - 3, state.player.y - 4, 28, 'helena', state.player.dir, state.player.frame)
+      draw: () => drawPixelChar(ctx, state.player.x - 3, state.player.y - 4, 28, cast.heroKey, state.player.dir, state.player.frame)
     });
 
-    // Ordena por profundidade Y para renderização 2.5D correta
     renderList.sort((a, b) => a.y - b.y);
     renderList.forEach(item => item.draw());
 
-    // 4. Rótulos das Portas/Setores
     if (map.labels) {
       map.labels.forEach(lbl => {
         drawFloatingTag(lbl.x * TILE + 16, lbl.y * TILE, lbl.text, '#0f172a', lbl.color);
@@ -2383,16 +3420,357 @@
   }
 
   /* ==========================================================================
+     11B. EASTER EGG: DOOM ORIGINAL (1993) VIA JS-DOS + FALLBACK 3D OFFLINE
+  ========================================================================== */
+  const DoomGame = {
+    active: false,
+    modeType: 'jsdos', // 'jsdos' | 'raycaster'
+    ci: null,
+    dosInstance: null,
+    sdkLoaded: false,
+    rafId: null,
+    BUNDLE_URLS: [
+      'https://v8.js-dos.com/bundles/doom.jsdos',
+      'https://cdn.dos.zone/custom/dos/doom.jsdos',
+      'https://doszone-uploads.s3.dualstack.eu-central-1.amazonaws.com/custom/dos/doom.jsdos'
+    ],
+
+    loadJsDosSdk() {
+      if (this.sdkLoaded && window.Dos) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        if (!document.getElementById('jsdos-css')) {
+          const link = document.createElement('link');
+          link.id = 'jsdos-css';
+          link.rel = 'stylesheet';
+          link.href = 'https://cdn.jsdelivr.net/npm/js-dos@8/dist/js-dos.css';
+          document.head.appendChild(link);
+        }
+        if (window.Dos) {
+          this.sdkLoaded = true;
+          resolve();
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/js-dos@8/dist/js-dos.js';
+        script.async = true;
+        script.onload = () => {
+          this.sdkLoaded = true;
+          resolve();
+        };
+        script.onerror = () => reject(new Error('Falha ao carregar SDK js-dos'));
+        document.head.appendChild(script);
+      });
+    },
+
+    setStatus(msg) {
+      const el = document.getElementById('doomStats');
+      if (el) el.textContent = msg;
+    },
+
+    async isValidZipUrl(url) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return false;
+        const ctype = (res.headers.get('content-type') || '').toLowerCase();
+        if (ctype.includes('text/html')) return false;
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength < 1024) return false;
+        const bytes = new Uint8Array(buf, 0, 2);
+        // Assinatura mágica de arquivo ZIP ("PK")
+        return bytes[0] === 0x50 && bytes[1] === 0x4b;
+      } catch (e) {
+        return false;
+      }
+    },
+
+    async resolveBundleUrl() {
+      // 1. Verifica se o usuário colocou um doom.jsdos real dentro de public/
+      if (await this.isValidZipUrl('/doom.jsdos')) {
+        return '/doom.jsdos';
+      }
+      // 2. Testa os mirrors oficiais do bundle Shareware do DOOM 1993
+      for (const url of this.BUNDLE_URLS) {
+        if (await this.isValidZipUrl(url)) {
+          return url;
+        }
+      }
+      return null;
+    },
+
+    async start() {
+      if (this.active) return;
+      this.active = true;
+      this.modeType = 'jsdos';
+      state.mode = 'doom';
+      Sound.stopBgm();
+      Sound.crit();
+
+      const overlay = document.getElementById('doomOverlay');
+      const container = document.getElementById('jsdosContainer');
+      if (overlay) overlay.classList.add('active');
+      if (container) container.innerHTML = '';
+      this.setStatus('VERIFICANDO DOOM.JSDOS...');
+
+      try {
+        const [bundleUrl] = await Promise.all([
+          this.resolveBundleUrl(),
+          this.loadJsDosSdk()
+        ]);
+
+        if (!this.active) return;
+
+        if (!bundleUrl) {
+          throw new Error('Nenhum bundle ZIP válido encontrado online ou em /public/doom.jsdos');
+        }
+
+        this.setStatus('INICIANDO DOOM 1993...');
+
+        this.dosInstance = window.Dos(container, {
+          url: bundleUrl,
+          autoStart: true,
+          kiosk: true,
+          theme: 'dark',
+          onEvent: (event, arg) => {
+            if (event === 'ci-ready') {
+              this.ci = arg;
+              this.setStatus('DOOM (1993) ATIVO!');
+            }
+          }
+        });
+      } catch (err) {
+        console.warn('Fallback para Mini-DOOM 3D nativo:', err);
+        if (!this.active) return;
+        this.startFallbackRaycaster();
+      }
+    },
+
+    // Fallback 3D automático caso o navegador bloqueie CORS/rede ou /public/doom.jsdos não exista
+    startFallbackRaycaster() {
+      this.modeType = 'raycaster';
+      const container = document.getElementById('jsdosContainer');
+      if (!container) return;
+      container.innerHTML = '<canvas id="doomFallbackCanvas" width="480" height="252" style="width:100%;height:100%;image-rendering:pixelated;"></canvas>';
+
+      const map = [
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,2,2,0,0,0,3,0,0,0,1],
+        [1,0,2,0,0,0,0,3,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,3,3,0,0,0,2,0,1],
+        [1,0,0,0,0,0,0,0,0,2,0,1],
+        [1,0,2,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,3,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1]
+      ];
+      let px = 1.5, py = 1.5, angle = 0.45, hp = 100, kills = 0, shootCd = 0, flash = 0, bob = 0;
+      const enemies = [
+        { x: 4.5, y: 2.5, hp: 2, alive: true, hit: 0 },
+        { x: 9.5, y: 2.5, hp: 2, alive: true, hit: 0 },
+        { x: 6.5, y: 6.5, hp: 2, alive: true, hit: 0 },
+        { x: 2.5, y: 8.2, hp: 2, alive: true, hit: 0 },
+        { x: 10.2, y: 7.5, hp: 3, alive: true, hit: 0 }
+      ];
+
+      this.setStatus('MODO OFFLINE • KILLS 0/5');
+      this._fallbackShoot = () => {
+        if (shootCd > 0) return;
+        shootCd = 15;
+        flash = 5;
+        Sound.shot();
+        for (const en of enemies) {
+          if (!en.alive) continue;
+          const dx = en.x - px, dy = en.y - py;
+          const dist = Math.hypot(dx, dy);
+          let rel = Math.atan2(dy, dx) - angle;
+          while (rel > Math.PI) rel -= Math.PI * 2;
+          while (rel < -Math.PI) rel += Math.PI * 2;
+          if (Math.abs(rel) < 0.24 && dist < 7) {
+            en.hp--;
+            en.hit = 8;
+            Sound.hit();
+            if (en.hp <= 0) {
+              en.alive = false;
+              kills++;
+              Sound.crit();
+              this.setStatus(`MODO OFFLINE • KILLS ${kills}/5`);
+            }
+            break;
+          }
+        }
+      };
+
+      const canWalk = (nx, ny) => {
+        const mx = Math.floor(nx), my = Math.floor(ny);
+        return map[my] && map[my][mx] === 0;
+      };
+
+      const loop = () => {
+        if (!this.active || this.modeType !== 'raycaster') return;
+        if (shootCd > 0) shootCd--;
+        if (flash > 0) flash--;
+        if (state.keys.left) angle -= 0.055;
+        if (state.keys.right) angle += 0.055;
+        if (state.keys.up) {
+          const nx = px + Math.cos(angle) * 0.065;
+          const ny = py + Math.sin(angle) * 0.065;
+          if (canWalk(nx, py)) px = nx;
+          if (canWalk(px, ny)) py = ny;
+          bob += 0.22;
+        }
+        if (state.keys.down) {
+          const nx = px - Math.cos(angle) * 0.065;
+          const ny = py - Math.sin(angle) * 0.065;
+          if (canWalk(nx, py)) px = nx;
+          if (canWalk(px, ny)) py = ny;
+          bob += 0.22;
+        }
+
+        const c = document.getElementById('doomFallbackCanvas');
+        if (c) {
+          const dctx = c.getContext('2d');
+          const W = c.width, H = c.height, viewH = H - 32;
+          dctx.fillStyle = '#18181b';
+          dctx.fillRect(0, 0, W, viewH / 2);
+          dctx.fillStyle = '#3f3f46';
+          dctx.fillRect(0, viewH / 2, W, viewH / 2);
+
+          const rays = 120, fov = Math.PI / 3, stripW = W / rays;
+          const zBuf = new Array(rays);
+          for (let i = 0; i < rays; i++) {
+            const ra = angle - fov / 2 + (i / rays) * fov;
+            const rdx = Math.cos(ra), rdy = Math.sin(ra);
+            let mx = Math.floor(px), my = Math.floor(py);
+            const ddx = Math.abs(1 / (rdx || 0.0001)), ddy = Math.abs(1 / (rdy || 0.0001));
+            let sx, sdx, sy, sdy;
+            if (rdx < 0) { sx = -1; sdx = (px - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - px) * ddx; }
+            if (rdy < 0) { sy = -1; sdy = (py - my) * ddy; } else { sy = 1; sdy = (my + 1 - py) * ddy; }
+            let hit = 0, side = 0;
+            while (!hit) {
+              if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; }
+              else { sdy += ddy; my += sy; side = 1; }
+              hit = (map[my] && map[my][mx]) ? map[my][mx] : (map[my] ? 0 : 1);
+            }
+            const dist = Math.max(0.1, (side === 0 ? sdx - ddx : sdy - ddy) * Math.cos(ra - angle));
+            zBuf[i] = dist;
+            const wh = Math.min(viewH * 1.4, viewH / dist);
+            const shade = Math.max(0.2, 1 - dist / 9) * (side === 1 ? 0.78 : 1);
+            const col = hit === 2 ? [185, 45, 45] : hit === 3 ? [160, 115, 55] : [120, 120, 130];
+            dctx.fillStyle = `rgb(${Math.floor(col[0]*shade)},${Math.floor(col[1]*shade)},${Math.floor(col[2]*shade)})`;
+            dctx.fillRect(Math.floor(i * stripW), Math.floor((viewH - wh) / 2), Math.ceil(stripW) + 1, Math.ceil(wh));
+          }
+
+          enemies.filter(e => e.alive).sort((a, b) => Math.hypot(b.x - px, b.y - py) - Math.hypot(a.x - px, a.y - py)).forEach(en => {
+            if (en.hit > 0) en.hit--;
+            const dist = Math.hypot(en.x - px, en.y - py);
+            let sa = Math.atan2(en.y - py, en.x - px) - angle;
+            while (sa > Math.PI) sa -= Math.PI * 2;
+            while (sa < -Math.PI) sa += Math.PI * 2;
+            if (Math.abs(sa) < fov * 0.75 && dist > 0.3) {
+              const sx = (0.5 + sa / fov) * W;
+              const sz = Math.min(viewH * 0.9, (viewH / dist) * 0.75);
+              const ri = Math.floor((sx / W) * rays);
+              if (ri >= 0 && ri < rays && zBuf[ri] > dist) {
+                dctx.fillStyle = en.hit > 0 ? '#fff' : '#dc2626';
+                dctx.fillRect(sx - sz * 0.3, (viewH - sz) / 2 + sz * 0.2, sz * 0.6, sz * 0.65);
+                dctx.fillStyle = '#4ade80';
+                dctx.fillRect(sx - sz * 0.16, (viewH - sz) / 2 + sz * 0.32, sz * 0.1, sz * 0.08);
+                dctx.fillRect(sx + sz * 0.06, (viewH - sz) / 2 + sz * 0.32, sz * 0.1, sz * 0.08);
+              }
+            }
+          });
+
+          const bx = Math.cos(bob) * 5, by = Math.abs(Math.sin(bob)) * 4;
+          if (flash > 0) {
+            dctx.fillStyle = '#facc15';
+            dctx.beginPath();
+            dctx.arc(W / 2 + bx, viewH - 54 + by, 18, 0, Math.PI * 2);
+            dctx.fill();
+          }
+          dctx.fillStyle = '#27272a';
+          dctx.fillRect(W / 2 - 10 + bx, viewH - 48 + by, 20, 48);
+          dctx.fillStyle = '#18181b';
+          dctx.fillRect(0, viewH, W, 32);
+          dctx.fillStyle = '#facc15';
+          dctx.font = 'bold 10px monospace';
+          dctx.fillText(`SAÚDE: ${hp}%   KILLS: ${kills}/5   (COLOQUE doom.jsdos EM public/ P/ ORIGINAL)`, 14, viewH + 20);
+        }
+        this.rafId = requestAnimationFrame(loop);
+      };
+      this.rafId = requestAnimationFrame(loop);
+    },
+
+    sendKey(keyCode, pressed) {
+      if (!this.active || !this.ci) return;
+      try {
+        this.ci.sendKeyEvent(keyCode, pressed);
+      } catch (e) {}
+    },
+
+    shoot() {
+      if (!this.active) return;
+      if (this.modeType === 'raycaster' && this._fallbackShoot) {
+        this._fallbackShoot();
+        return;
+      }
+      this.sendKey(17, true);
+      this.sendKey(13, true);
+      setTimeout(() => {
+        this.sendKey(17, false);
+        this.sendKey(13, false);
+      }, 90);
+    },
+
+    async stop() {
+      if (!this.active) return;
+      this.active = false;
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      try {
+        if (this.ci && typeof this.ci.exit === 'function') {
+          await this.ci.exit();
+        }
+        if (this.dosInstance && typeof this.dosInstance.stop === 'function') {
+          await this.dosInstance.stop();
+        }
+      } catch (e) {}
+      this.ci = null;
+      this.dosInstance = null;
+
+      const container = document.getElementById('jsdosContainer');
+      if (container) container.innerHTML = '';
+
+      const overlay = document.getElementById('doomOverlay');
+      if (overlay) overlay.classList.remove('active');
+
+      state.mode = 'explore';
+      state.keys.up = false;
+      state.keys.down = false;
+      state.keys.left = false;
+      state.keys.right = false;
+      Sound.beep();
+      if (Sound.enabled) Sound.setBgm('explore');
+    }
+  };
+
+  /* ==========================================================================
      12. LOOP PRINCIPAL
   ========================================================================== */
+  let showerPromptCooldown = 0;
+
   function updatePlayer() {
+    if (showerPromptCooldown > 0) showerPromptCooldown--;
     if (state.mode !== 'explore' || transitioning) return;
 
+    const currentSpeed = state.burritoActive ? BASE_PLAYER_SPEED * 1.1 : BASE_PLAYER_SPEED;
+
     let dx = 0, dy = 0;
-    if (state.keys.up) { dy = -PLAYER_SPEED; state.player.dir = 'up'; }
-    else if (state.keys.down) { dy = PLAYER_SPEED; state.player.dir = 'down'; }
-    else if (state.keys.left) { dx = -PLAYER_SPEED; state.player.dir = 'left'; }
-    else if (state.keys.right) { dx = PLAYER_SPEED; state.player.dir = 'right'; }
+    if (state.keys.up) { dy = -currentSpeed; state.player.dir = 'up'; }
+    else if (state.keys.down) { dy = currentSpeed; state.player.dir = 'down'; }
+    else if (state.keys.left) { dx = -currentSpeed; state.player.dir = 'left'; }
+    else if (state.keys.right) { dx = currentSpeed; state.player.dir = 'right'; }
 
     if (dx !== 0 || dy !== 0) {
       const nx = state.player.x + dx;
@@ -2405,12 +3783,26 @@
         state.player.frame = (state.player.frame + 1) % 2;
       }
 
-      // Verifica portais de transição
       const map = MAPS[state.currentMap];
       const pc = Math.floor((state.player.x + state.player.w / 2) / TILE);
       const pr = Math.floor((state.player.y + state.player.h / 2) / TILE);
       for (const p of map.portals) {
         if (p.x === pc && p.y === pr) {
+          if (p.requiresShower && !state.showered) {
+            if (showerPromptCooldown === 0) {
+              showerPromptCooldown = 60;
+              Sound.error();
+              state.keys.down = false;
+              Dialogue.start([
+                {
+                  speaker: getCast().heroUpper,
+                  char: getCast().heroKey,
+                  text: 'Opa! Melhor eu ir no banheiro à direita tomar um banho antes de sair de casa!'
+                }
+              ]);
+            }
+            break;
+          }
           changeMap(p.to, p.tx, p.ty, p.dir);
           break;
         }
@@ -2428,53 +3820,115 @@
   }
 
   /* ==========================================================================
-     13. EVENTOS DE TECLADO, MOUSE E CONTROLES GBA
+     13. EVENTOS DE TECLADO, MOUSE, SELEÇÃO DE PERSONAGEM E CONTROLES GBA
   ========================================================================== */
-  function startGameFromTitle() {
+  function selectCharCard(charKey) {
+    state.playerChar = charKey;
+    Sound.beep();
+    const cardLucas = document.getElementById('cardSelectLucas');
+    const cardHelena = document.getElementById('cardSelectHelena');
+    if (cardLucas && cardHelena) {
+      cardLucas.style.border = charKey === 'lucas' ? '2px solid #facc15' : '2px solid transparent';
+      cardHelena.style.border = charKey === 'helena' ? '2px solid #facc15' : '2px solid transparent';
+    }
+  }
+
+  function openCharSelectFromTitle() {
     if (state.mode !== 'title') return;
-    Sound.success();
+    Sound.select();
     document.getElementById('titleScreen').classList.remove('active');
+    document.getElementById('charSelectScreen').classList.add('active');
+    state.mode = 'charSelect';
+    renderPortrait('selectLucasCanvas', 'lucas');
+    renderPortrait('selectHelenaCanvas', 'helena');
+    selectCharCard(state.playerChar);
+  }
+
+  function confirmCharacterAndStart() {
+    if (state.mode !== 'charSelect') return;
+    Sound.success();
+    syncCharacterUI();
+    document.getElementById('charSelectScreen').classList.remove('active');
     state.mode = 'explore';
     updateHUD();
+    if (Sound.enabled) Sound.setBgm('explore');
 
     if (!state.introSeen) {
       state.introSeen = true;
+      const cast = getCast();
+      Storage.save();
+      Sound.rooster();
       Dialogue.start([
-        { speaker: 'HELENA', char: 'helena', text: 'Olá, Lucas Ferreira! Seja muito bem-vindo à EEEP Jaime Alencar de Oliveira!' },
-        { speaker: 'LUCAS FERREIRA', char: 'lucas', text: 'Oi, Helena! Eu sou aluno da Escola Johnson e vim conhecer o curso de Desenvolvimento de Sistemas.' },
-        { speaker: 'HELENA', char: 'helena', text: 'Eu vou ser a sua guia! Aqui temos 4 áreas incríveis: Desenvolvimento, Manutenção, Administração e Redes.' },
-        { speaker: 'HELENA', char: 'helena', text: 'Em cada sala, complete as 2 missões práticas e depois derrote a dupla de Chefes para ganhar as 4 Insígnias. Pode falar comigo no pátio sempre que precisar de ajuda!' }
+        {
+          speaker: '🌅 AMANHECER — CÓ-CO-RO-CÓÓÓ!',
+          char: cast.heroKey,
+          text: 'Os galos estão cantando lá fora! Um novo dia começou no seu quarto.'
+        },
+        {
+          speaker: cast.heroUpper,
+          char: cast.heroKey,
+          text: `Bocejo... Hoje é dia de visitar a EEEP Jaime Alencar de Oliveira! Primeiro vou passar no banheiro ali à direita para tomar um banho (aperte A perto do chuveiro).`
+        }
       ]);
     }
   }
 
   function resetGame() {
     Sound.beep();
-    state.currentMap = 'courtyard';
-    state.player.x = 7 * TILE + 5;
-    state.player.y = 7 * TILE + 5;
-    state.player.dir = 'up';
+    Sound.stopBgm();
+    state.currentMap = 'house';
+    state.player.x = 3 * TILE + 5;
+    state.player.y = 3 * TILE + 5;
+    state.player.dir = 'down';
     state.player.hp = 100;
     state.contractSigned = false;
     state.introSeen = false;
+    state.schoolIntroSeen = false;
+    state.showered = false;
+    state.hasBurrito = false;
+    state.burritoActive = false;
     ['dev', 'manut', 'adm', 'redes'].forEach(k => {
       state.progress[k] = { m1: false, m2: false, boss: false };
     });
+    syncCharacterUI();
     document.getElementById('hallOfFameOverlay').classList.remove('active');
+    document.getElementById('charSelectScreen').classList.remove('active');
     document.getElementById('titleScreen').classList.add('active');
     state.mode = 'title';
+    const btnCont = document.getElementById('btnContinueGame');
+    if (btnCont) btnCont.style.display = Storage.hasSave() ? 'inline-block' : 'none';
     updateHUD();
   }
 
   // Teclado
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (state.mode === 'doom') {
+      if (k === 'escape') {
+        e.preventDefault();
+        DoomGame.stop();
+      }
+      return; // Deixa o emulador js-dos receber todas as teclas reais do DOOM
+    }
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
       if (state.mode !== 'contract') e.preventDefault();
     }
 
     if (state.mode === 'title' && (k === 'enter' || k === ' ' || k === 'z')) {
-      startGameFromTitle();
+      openCharSelectFromTitle();
+      return;
+    }
+
+    if (state.mode === 'charSelect') {
+      if (k === 'arrowleft' || k === 'a') selectCharCard('lucas');
+      else if (k === 'arrowright' || k === 'd') selectCharCard('helena');
+      else if (k === 'enter' || k === ' ' || k === 'z') confirmCharacterAndStart();
+      else if (k === 'escape' || k === 'x') {
+        Sound.beep();
+        document.getElementById('charSelectScreen').classList.remove('active');
+        document.getElementById('titleScreen').classList.add('active');
+        state.mode = 'title';
+      }
       return;
     }
 
@@ -2484,10 +3938,12 @@
     if (k === 'arrowright' || k === 'd') state.keys.right = true;
 
     if (k === 'z' || k === 'enter' || k === ' ') {
-      interact();
+      if (state.mode === 'doom') DoomGame.shoot();
+      else interact();
     }
     if (k === 'x' || k === 'escape') {
-      if (state.mode === 'minigame') closeMinigame();
+      if (state.mode === 'doom') DoomGame.stop();
+      else if (state.mode === 'minigame') closeMinigame();
     }
   });
 
@@ -2500,17 +3956,30 @@
   });
 
   // D-Pad na Tela (Mouse + Touch)
+  const DOOM_DIR_KEYS = { up: 38, down: 40, left: 37, right: 39 };
   document.querySelectorAll('.dpad-btn').forEach(btn => {
     const dir = btn.dataset.dir;
     const press = (e) => {
       e.preventDefault();
-      state.keys[dir] = true;
       btn.classList.add('pressed');
+      if (state.mode === 'charSelect') {
+        if (dir === 'left') selectCharCard('lucas');
+        if (dir === 'right') selectCharCard('helena');
+        return;
+      }
+      if (state.mode === 'doom') {
+        DoomGame.sendKey(DOOM_DIR_KEYS[dir], true);
+        return;
+      }
+      state.keys[dir] = true;
     };
     const release = (e) => {
       e.preventDefault();
       state.keys[dir] = false;
       btn.classList.remove('pressed');
+      if (state.mode === 'doom') {
+        DoomGame.sendKey(DOOM_DIR_KEYS[dir], false);
+      }
     };
     btn.addEventListener('mousedown', press);
     btn.addEventListener('mouseup', release);
@@ -2521,21 +3990,34 @@
   });
 
   // Botões GBA e UI
-  document.getElementById('btnStartGame').onclick = startGameFromTitle;
+  document.getElementById('btnStartGame').onclick = openCharSelectFromTitle;
+  document.getElementById('cardSelectLucas').onclick = () => selectCharCard('lucas');
+  document.getElementById('cardSelectHelena').onclick = () => selectCharCard('helena');
+  document.getElementById('btnConfirmChar').onclick = confirmCharacterAndStart;
   document.getElementById('dialogueOverlay').onclick = () => Dialogue.nextLine();
   document.getElementById('mgExitBtn').onclick = closeMinigame;
+  document.getElementById('btnExitDoom').onclick = () => DoomGame.stop();
   document.getElementById('btnQteStop').onclick = () => { if (Battle.qteResolve) Battle.qteResolve(); };
+  document.getElementById('btnBurrito').onclick = () => { if (state.mode === 'explore') consumeBurrito(); };
 
   document.getElementById('btnA').onclick = () => {
-    if (state.mode === 'title') startGameFromTitle();
+    if (state.mode === 'title') openCharSelectFromTitle();
+    else if (state.mode === 'charSelect') confirmCharacterAndStart();
+    else if (state.mode === 'doom') DoomGame.shoot();
     else interact();
   };
   document.getElementById('btnB').onclick = () => {
-    if (state.mode === 'minigame') closeMinigame();
+    if (state.mode === 'doom') DoomGame.stop();
+    else if (state.mode === 'charSelect') {
+      Sound.beep();
+      document.getElementById('charSelectScreen').classList.remove('active');
+      document.getElementById('titleScreen').classList.add('active');
+      state.mode = 'title';
+    } else if (state.mode === 'minigame') closeMinigame();
     else if (state.mode === 'dialogue') Dialogue.nextLine();
   };
   document.getElementById('btnGuide').onclick = () => {
-    if (state.mode === 'explore') talkToHelena();
+    if (state.mode === 'explore') talkToGuide();
   };
 
   document.getElementById('btnAudio').onclick = () => {
@@ -2557,13 +4039,14 @@
 
   document.getElementById('btnContinueGame').onclick = () => {
     if (Storage.load()) {
+      const cast = getCast();
       Sound.success();
       document.getElementById('titleScreen').classList.remove('active');
       state.mode = 'explore';
       updateHUD();
       if (Sound.enabled) Sound.setBgm('explore');
       Dialogue.start([
-        { speaker: 'HELENA', char: 'helena', text: 'Jogo carregado com sucesso! Bem-vindo de volta à EEEP Jaime Alencar, Lucas.' }
+        { speaker: cast.guideUpper, char: cast.guideKey, text: `Jogo carregado com sucesso! ${cast.welcomeWord} de volta, ${cast.heroName}.` }
       ]);
     }
   };
@@ -2583,6 +4066,7 @@
     initGame._done = true;
     renderPortrait('titleLucas', 'lucas');
     renderPortrait('titleHelena', 'helena');
+    syncCharacterUI();
     setupSignaturePad();
     if (Storage.hasSave()) {
       const btnCont = document.getElementById('btnContinueGame');
