@@ -185,7 +185,6 @@ canvas#gameCanvas {
   height: 100%;
   display: block;
   image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 
 /* Transição de fade entre mapas */
