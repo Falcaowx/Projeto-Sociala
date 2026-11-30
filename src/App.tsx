@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
 import { SpriteCanvas } from './components/canvas/SpriteCanvas';
+import { HpCard } from './components/battle/HpCard';
 
 function Hud() {
   return (
@@ -216,18 +217,14 @@ function BattleOverlay() {
           </span>
         </div>
         <div className="battle-row-top">
-          <div className="hp-card">
-            <div className="hp-card-head">
-              <span id="bossNameLabel">FALCÃO &amp; ALYSSON</span>
-              <span>Nv.25</span>
-            </div>
-            <div className="hp-bar-outer">
-              <div className="hp-bar-inner" id="bossHpBar" />
-            </div>
-            <div className="hp-numbers" id="bossHpText">
-              140 / 140
-            </div>
-          </div>
+          <HpCard
+            nameId="bossNameLabel"
+            name="FALCÃO & ALYSSON"
+            level="Nv.25"
+            barId="bossHpBar"
+            hpTextId="bossHpText"
+            hpText="140 / 140"
+          />
           <div className="sprite-stage">
             <SpriteCanvas id="bossSpriteCanvas" width={112} height={72} />
             <div className="sprite-platform" />
@@ -238,18 +235,14 @@ function BattleOverlay() {
             <SpriteCanvas id="playerSpriteCanvas" width={84} height={72} />
             <div className="sprite-platform" />
           </div>
-          <div className="hp-card">
-            <div className="hp-card-head">
-              <span id="playerNameLabel">LUCAS</span>
-              <span>Nv.20</span>
-            </div>
-            <div className="hp-bar-outer">
-              <div className="hp-bar-inner" id="playerHpBar" />
-            </div>
-            <div className="hp-numbers" id="playerHpText">
-              100 / 100
-            </div>
-          </div>
+          <HpCard
+            nameId="playerNameLabel"
+            name="LUCAS"
+            level="Nv.20"
+            barId="playerHpBar"
+            hpTextId="playerHpText"
+            hpText="100 / 100"
+          />
         </div>
         <div id="qteOverlay">
           <div style={{ fontSize: 10, color: '#fde047', textAlign: 'center' }}>
