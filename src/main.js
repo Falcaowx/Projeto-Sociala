@@ -1,4 +1,5 @@
 import { Sound } from './systems/Sound';
+import { DialogueSystem } from './systems/DialogueSystem';
 import { SaveSystem } from './systems/SaveSystem';
 
 const gameApi = (() => {
@@ -899,58 +900,24 @@ const gameApi = (() => {
   /* ==========================================================================
      5. SISTEMA DE DIÁLOGOS ESTILO FIRERED
   ========================================================================== */
-  const Dialogue = {
-    queue: [],
-    current: null,
-    charIndex: 0,
-    typingTimer: null,
-    onComplete: null,
-
-    start(lines, onComplete = null) {
-      this.queue = [...lines];
-      this.onComplete = onComplete;
-      state.mode = 'dialogue';
-      document.getElementById('dialogueOverlay').classList.add('active');
-      this.nextLine();
+  const Dialogue = new DialogueSystem({
+    setMode: (mode) => {
+      state.mode = mode;
     },
-
-    nextLine() {
-      if (this.typingTimer) {
-        clearInterval(this.typingTimer);
-        this.typingTimer = null;
-        if (this.current && this.charIndex < this.current.text.length) {
-          document.getElementById('dialogueText').textContent = this.current.text;
-          this.charIndex = this.current.text.length;
-          return;
-        }
-      }
-
-      if (this.queue.length === 0) {
-        document.getElementById('dialogueOverlay').classList.remove('active');
-        state.mode = 'explore';
-        const cb = this.onComplete;
-        this.onComplete = null;
-        if (cb) cb();
-        return;
-      }
-
-      Sound.beep();
-      this.current = this.queue.shift();
-      this.charIndex = 0;
-      document.getElementById('dialogueSpeaker').textContent = this.current.speaker;
-      document.getElementById('dialogueText').textContent = '';
-      renderPortrait('portraitCanvas', this.current.char || getCast().heroKey, this.current.char2 || null);
-
-      this.typingTimer = setInterval(() => {
-        this.charIndex++;
-        document.getElementById('dialogueText').textContent = this.current.text.slice(0, this.charIndex);
-        if (this.charIndex >= this.current.text.length) {
-          clearInterval(this.typingTimer);
-          this.typingTimer = null;
-        }
-      }, 18);
-    }
-  };
+    showOverlay: () => document.getElementById('dialogueOverlay').classList.add('active'),
+    hideOverlay: () => document.getElementById('dialogueOverlay').classList.remove('active'),
+    setSpeaker: (speaker) => {
+      document.getElementById('dialogueSpeaker').textContent = speaker;
+    },
+    setText: (text) => {
+      document.getElementById('dialogueText').textContent = text;
+    },
+    getDefaultCharacter: () => getCast().heroKey,
+    renderPortrait: (character, secondCharacter) => {
+      renderPortrait('portraitCanvas', character, secondCharacter);
+    },
+    playBeep: () => Sound.beep()
+  });
 
   /* ==========================================================================
      6. HUD E SISTEMA DO GUIA DINÂMICO
