@@ -24,7 +24,7 @@ export function GameControls() {
         <div className="gba-brand">JAIME ALENCAR ADVANCE SP</div>
         <div className="pill-controls">
           <button className="pill-btn" id="btnGuide">
-            💬 GUIA LUCAS
+            💬 GUIA HELENA
           </button>
         </div>
       </div>

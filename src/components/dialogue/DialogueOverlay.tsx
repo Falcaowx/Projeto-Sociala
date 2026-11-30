@@ -5,16 +5,11 @@ export function DialogueOverlay() {
     <div id="dialogueOverlay">
       <div className="fr-dialogue-box">
         <div className="dialogue-portrait-wrap">
-          <SpriteCanvas
-            id="portraitCanvas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="portraitCanvas" width={56} height={56} />
         </div>
         <div className="dialogue-content">
           <div className="dialogue-speaker" id="dialogueSpeaker">
-            HELENA
+            GUIA
           </div>
           <div className="dialogue-text" id="dialogueText" />
         </div>

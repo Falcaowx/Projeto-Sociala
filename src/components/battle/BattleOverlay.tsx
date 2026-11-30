@@ -13,39 +13,30 @@ export function BattleOverlay() {
         </div>
         <div className="battle-row-top">
           <HpCard
-            character="FALCÃO & ALYSSON"
-            characterId="bossNameLabel"
+            nameId="bossNameLabel"
+            name="FALCÃO & ALYSSON"
             level="Nv.25"
             barId="bossHpBar"
-            textId="bossHpText"
-            initialHp="140 / 140"
+            hpTextId="bossHpText"
+            hpText="140 / 140"
           />
           <div className="sprite-stage">
-            <SpriteCanvas
-              id="bossSpriteCanvas"
-              width={112}
-              height={72}
-              className="battle-sprite-canvas"
-            />
+            <SpriteCanvas id="bossSpriteCanvas" width={112} height={72} />
             <div className="sprite-platform" />
           </div>
         </div>
         <div className="battle-row-bottom">
           <div className="sprite-stage">
-            <SpriteCanvas
-              id="playerSpriteCanvas"
-              width={84}
-              height={72}
-              className="battle-sprite-canvas"
-            />
+            <SpriteCanvas id="playerSpriteCanvas" width={84} height={72} />
             <div className="sprite-platform" />
           </div>
           <HpCard
-            character="HELENA"
+            nameId="playerNameLabel"
+            name="LUCAS"
             level="Nv.20"
             barId="playerHpBar"
-            textId="playerHpText"
-            initialHp="100 / 100"
+            hpTextId="playerHpText"
+            hpText="100 / 100"
           />
         </div>
         <div id="qteOverlay">

@@ -6,28 +6,20 @@ export function HallOfFameOverlay() {
       <div className="title-badge">
         ★ HALL DA FAMA — EEEP JAIME ALENCAR DE OLIVEIRA ★
       </div>
-      <div className="hof-title">PARABÉNS, HELENA!</div>
+      <div className="hof-title" id="hofTitle">
+        PARABÉNS, LUCAS!
+      </div>
       <div className="title-chars">
         <div className="title-char-card">
-          <SpriteCanvas
-            id="hofHelena"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
-          <span>NOVA ALUNA DS</span>
+          <SpriteCanvas id="hofHeroCanvas" width={56} height={56} />
+          <span id="hofHeroRole">NOVO ALUNO DS</span>
         </div>
         <div className="title-char-card">
-          <SpriteCanvas
-            id="hofLucas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
-          <span>GUIA LUCAS</span>
+          <SpriteCanvas id="hofGuideCanvas" width={56} height={56} />
+          <span id="hofGuideRole">GUIA HELENA</span>
         </div>
       </div>
-      <div className="hof-subtitle">
+      <div className="hof-subtitle" id="hofSubtitle">
         Você conquistou as 4 Insígnias, venceu todos os chefes e assinou seu
         contrato! Bem-vindo ao curso de Desenvolvimento de Sistemas!
       </div>

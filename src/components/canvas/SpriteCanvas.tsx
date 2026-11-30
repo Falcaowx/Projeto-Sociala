@@ -2,21 +2,15 @@ interface SpriteCanvasProps {
   id: string;
   width: number;
   height: number;
-  className: string;
 }
 
-export function SpriteCanvas({
-  id,
-  width,
-  height,
-  className
-}: SpriteCanvasProps) {
+export function SpriteCanvas({ id, width, height }: SpriteCanvasProps) {
   return (
     <canvas
       id={id}
       width={width}
       height={height}
-      className={className}
+      className="battle-sprite-canvas"
     />
   );
 }

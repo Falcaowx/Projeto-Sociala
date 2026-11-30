@@ -12,26 +12,16 @@ export function TitleScreen() {
           <br />
           JAIME ALENCAR
         </h1>
-        <p>De aluno da Escola Johnson a futuro Dev!</p>
+        <p>De casa até a EEEP Jaime Alencar de Oliveira!</p>
       </div>
       <div className="title-chars">
         <div className="title-char-card">
-          <SpriteCanvas
-            id="titleHelena"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
-          <span>ESTUDANTE HELENA</span>
+          <SpriteCanvas id="titleLucas" width={48} height={48} />
+          <span>LUCAS</span>
         </div>
         <div className="title-char-card">
-          <SpriteCanvas
-            id="titleLucas"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
-          <span>GUIA LUCAS</span>
+          <SpriteCanvas id="titleHelena" width={48} height={48} />
+          <span>HELENA</span>
         </div>
       </div>
       <div

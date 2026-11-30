@@ -1,31 +1,31 @@
 interface HpCardProps {
-  character: string;
-  characterId?: string;
+  nameId: string;
+  name: string;
   level: string;
   barId: string;
-  textId: string;
-  initialHp: string;
+  hpTextId: string;
+  hpText: string;
 }
 
 export function HpCard({
-  character,
-  characterId,
+  nameId,
+  name,
   level,
   barId,
-  textId,
-  initialHp
+  hpTextId,
+  hpText
 }: HpCardProps) {
   return (
     <div className="hp-card">
       <div className="hp-card-head">
-        <span id={characterId}>{character}</span>
+        <span id={nameId}>{name}</span>
         <span>{level}</span>
       </div>
       <div className="hp-bar-outer">
         <div className="hp-bar-inner" id={barId} />
       </div>
-      <div className="hp-numbers" id={textId}>
-        {initialHp}
+      <div className="hp-numbers" id={hpTextId}>
+        {hpText}
       </div>
     </div>
   );

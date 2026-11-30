@@ -8,8 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write .",
-    "start": "vite"
+    "format": "prettier --write ."
   },
   "bugs": {
     "url": "https://github.com/MateusSantos28/game-social-project/issues"

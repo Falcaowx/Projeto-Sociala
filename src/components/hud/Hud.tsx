@@ -5,14 +5,22 @@ export function Hud() {
     <div className="hud-bar">
       <div className="hud-location">
         <div className="hud-area-name" id="hudAreaName">
-          EEEP JAIME ALENCAR
+          QUARTO — CASA DO PROTAGONISTA
         </div>
         <div className="hud-objective" id="hudObjective">
-          Fale com a Helena no pátio!
+          Tome um banho no banheiro antes de sair!
         </div>
       </div>
       <div className="hud-right">
         <BadgeTray />
+        <button
+          className="hud-btn"
+          id="btnBurrito"
+          style={{ display: 'none' }}
+          title="Comer Super Burrito Californiano (+1.1x Velocidade)"
+        >
+          🌯 BURRITO
+        </button>
         <button
           className="hud-btn"
           id="btnSaveGame"

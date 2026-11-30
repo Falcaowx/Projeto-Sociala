@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
+import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 import { Hud } from './components/hud/Hud';
 import { DialogueOverlay } from './components/dialogue/DialogueOverlay';
 import { MinigameOverlay } from './components/minigame/MinigameOverlay';
@@ -8,6 +9,114 @@ import { ContractOverlay } from './components/contract/ContractOverlay';
 import { TitleScreen } from './components/screens/TitleScreen';
 import { HallOfFameOverlay } from './components/hall/HallOfFameOverlay';
 import { GameControls } from './components/controls/GameControls';
+
+function CharSelectOverlay() {
+  return (
+    <div className="overlay-screen" id="charSelectScreen">
+      <div className="title-badge">SELEÇÃO DE PERSONAGEM</div>
+      <div className="title-logo">
+        <h1 style={{ fontSize: '15px', marginBottom: 4 }}>QUEM VAI JOGAR?</h1>
+        <p>O outro personagem será seu Guia na escola!</p>
+      </div>
+      <div className="title-chars" style={{ gap: 16, margin: '6px 0' }}>
+        <div
+          className="title-char-card"
+          id="cardSelectLucas"
+          style={{
+            cursor: 'pointer',
+            border: '2px solid #facc15',
+            padding: '8px 12px'
+          }}
+        >
+          <SpriteCanvas id="selectLucasCanvas" width={48} height={48} />
+          <span>JOGAR COM LUCAS</span>
+          <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Helena</small>
+        </div>
+        <div
+          className="title-char-card"
+          id="cardSelectHelena"
+          style={{
+            cursor: 'pointer',
+            border: '2px solid transparent',
+            padding: '8px 12px'
+          }}
+        >
+          <SpriteCanvas id="selectHelenaCanvas" width={48} height={48} />
+          <span>JOGAR COM HELENA</span>
+          <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Lucas</small>
+        </div>
+      </div>
+      <button className="btn-pixel green" id="btnConfirmChar">
+        ▶ CONFIRMAR ESCOLHA
+      </button>
+      <div className="blink-text">TOQUE NO CARD OU USE ◀ ▶ + BOTÃO A</div>
+    </div>
+  );
+}
+
+function DoomOverlay() {
+  return (
+    <div className="overlay-screen" id="doomOverlay" style={{ background: '#09090b', padding: 0 }}>
+      <div
+        className="mg-header"
+        style={{
+          background: '#450a0a',
+          borderBottom: '2px solid #dc2626',
+          padding: '4px 8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          zIndex: 5
+        }}
+      >
+        <div className="mg-title" style={{ color: '#facc15', fontSize: 10 }}>
+          🔥 DOOM (1993) — MS-DOS EMULATOR
+        </div>
+        <div id="doomStats" style={{ color: '#fca5a5', fontSize: 8 }}>
+          CARREGANDO JS-DOS...
+        </div>
+        <button
+          className="hud-btn"
+          id="btnExitDoom"
+          style={{ background: '#dc2626', color: '#fff', borderColor: '#fde047' }}
+        >
+          ✖ PARAR DOOM
+        </button>
+      </div>
+      <div
+        id="jsdosViewport"
+        style={{
+          position: 'relative',
+          flex: 1,
+          width: '100%',
+          height: '100%',
+          background: '#000',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}
+      >
+        <div
+          id="jsdosContainer"
+          style={{ width: '100%', height: '100%' }}
+        />
+      </div>
+      <div
+        style={{
+          background: '#18181b',
+          color: '#a1a1aa',
+          fontSize: 8,
+          textAlign: 'center',
+          padding: '3px 6px',
+          borderTop: '1px solid #3f3f46'
+        }}
+      >
+        PC: SETAS MOVER • CTRL ATIRAR • ESPAÇO ABRIR PORTAS • ESC SAIR | CELULAR: D-PAD + A (TIRO)
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   useEffect(() => {
@@ -22,10 +131,12 @@ export default function App() {
           <GameCanvas />
           <div className="fade-overlay" id="fadeOverlay" />
           <TitleScreen />
+          <CharSelectOverlay />
           <DialogueOverlay />
           <MinigameOverlay />
           <BattleOverlay />
           <ContractOverlay />
+          <DoomOverlay />
           <HallOfFameOverlay />
         </div>
       </div>

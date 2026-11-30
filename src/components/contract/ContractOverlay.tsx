@@ -9,13 +9,12 @@ export function ContractOverlay() {
             CURSO TÉCNICO EM DESENVOLVIMENTO DE SISTEMAS
           </h2>
         </div>
-        <div className="contract-text">
-          Eu, <strong>Helena</strong>, estudante vindícola que vem de outra
-          escola para conhecer os cursos da{' '}
-          <strong>EEEP Jaime Alencar de Oliveira</strong>, declaro que conheci
-          com sucesso todas as 4 áreas do curso de Desenvolvimento de Sistemas,
-          sob a orientação do guia <strong>Lucas Ferreira</strong>, e confirmo
-          minha matrícula para esta nova jornada!
+        <div className="contract-text" id="contractBodyText">
+          Eu, <strong>Lucas Ferreira</strong>, estudante visitante que veio
+          conhecer os cursos da <strong>EEEP Jaime Alencar de Oliveira</strong>,
+          declaro que concluí todas as 4 áreas do curso de Desenvolvimento de
+          Sistemas sob a orientação de <strong>Helena</strong>, e confirmo minha
+          matrícula!
         </div>
         <div className="contract-stamps">
           <span className="stamp-chip">💻 Código ✓</span>
@@ -24,7 +23,9 @@ export function ContractOverlay() {
           <span className="stamp-chip">🌐 Conexão ✓</span>
         </div>
         <div className="signature-box">
-          <label>ASSINE ABAIXO COM O MOUSE OU DEDO (HELENA):</label>
+          <label id="contractSignLabel">
+            ASSINE ABAIXO COM O MOUSE OU DEDO (LUCAS):
+          </label>
           <canvas id="signatureCanvas" width={460} height={82} />
         </div>
         <div
