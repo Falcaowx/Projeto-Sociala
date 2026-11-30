@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
+import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 
 function Hud() {
   return (
@@ -80,7 +81,7 @@ function TitleScreen() {
       </div>
       <div className="title-chars">
         <div className="title-char-card">
-          <canvas
+          <SpriteCanvas
             id="titleHelena"
             width={48}
             height={48}
@@ -89,7 +90,7 @@ function TitleScreen() {
           <span>ESTUDANTE HELENA</span>
         </div>
         <div className="title-char-card">
-          <canvas
+          <SpriteCanvas
             id="titleLucas"
             width={48}
             height={48}
@@ -128,7 +129,7 @@ function DialogueOverlay() {
     <div id="dialogueOverlay">
       <div className="fr-dialogue-box">
         <div className="dialogue-portrait-wrap">
-          <canvas
+          <SpriteCanvas
             id="portraitCanvas"
             width={56}
             height={56}
@@ -191,7 +192,7 @@ function BattleOverlay() {
             </div>
           </div>
           <div className="sprite-stage">
-            <canvas
+            <SpriteCanvas
               id="bossSpriteCanvas"
               width={112}
               height={72}
@@ -202,7 +203,7 @@ function BattleOverlay() {
         </div>
         <div className="battle-row-bottom">
           <div className="sprite-stage">
-            <canvas
+            <SpriteCanvas
               id="playerSpriteCanvas"
               width={84}
               height={72}
@@ -311,7 +312,7 @@ function HallOfFameOverlay() {
       <div className="hof-title">PARABÉNS, HELENA!</div>
       <div className="title-chars">
         <div className="title-char-card">
-          <canvas
+          <SpriteCanvas
             id="hofHelena"
             width={56}
             height={56}
@@ -320,7 +321,7 @@ function HallOfFameOverlay() {
           <span>NOVA ALUNA DS</span>
         </div>
         <div className="title-char-card">
-          <canvas
+          <SpriteCanvas
             id="hofLucas"
             width={56}
             height={56}
