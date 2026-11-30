@@ -3,6 +3,7 @@ import { GameCanvas } from './components/canvas/GameCanvas';
 import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 import { HpCard } from './components/battle/HpCard';
 import { Hud } from './components/hud/Hud';
+import { DialogueOverlay } from './components/dialogue/DialogueOverlay';
 
 function TitleScreen() {
   return (
@@ -59,30 +60,6 @@ function TitleScreen() {
         </button>
       </div>
       <div className="blink-text">PRESSIONE ENTER OU CLIQUE PARA COMEÇAR</div>
-    </div>
-  );
-}
-
-function DialogueOverlay() {
-  return (
-    <div id="dialogueOverlay">
-      <div className="fr-dialogue-box">
-        <div className="dialogue-portrait-wrap">
-          <SpriteCanvas
-            id="portraitCanvas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
-        </div>
-        <div className="dialogue-content">
-          <div className="dialogue-speaker" id="dialogueSpeaker">
-            HELENA
-          </div>
-          <div className="dialogue-text" id="dialogueText" />
-        </div>
-        <div className="dialogue-next">▼</div>
-      </div>
     </div>
   );
 }
