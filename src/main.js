@@ -1,3 +1,5 @@
+import { SaveSystem } from './systems/SaveSystem';
+
 (() => {
   'use strict';
 
@@ -139,72 +141,37 @@
     }
   };
 
-  /* ==========================================================================
-     SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
-  ========================================================================== */
+  const saveSystem = new SaveSystem();
   const Storage = {
-    KEY: 'jornada_ds_v1_save',
     save() {
-      try {
-        const data = {
-          progress: state.progress,
-          contractSigned: state.contractSigned,
-          introSeen: state.introSeen,
-          currentMap: state.currentMap,
-          player: {
-            x: Math.round(state.player.x),
-            y: Math.round(state.player.y),
-            dir: state.player.dir,
-            hp: state.player.hp,
-            maxHp: state.player.maxHp
-          },
-          savedAt: Date.now()
-        };
-        localStorage.setItem(this.KEY, JSON.stringify(data));
-        showSaveNotice();
-        return true;
-      } catch (e) {
-        console.warn('Erro ao salvar no localStorage:', e);
-        return false;
-      }
+      const saved = saveSystem.save(state);
+      if (saved) showSaveNotice();
+      return saved;
     },
     load() {
-      try {
-        const raw = localStorage.getItem(this.KEY);
-        if (!raw) return false;
-        const data = JSON.parse(raw);
-        if (!data || !data.progress) return false;
+      const data = saveSystem.load();
+      if (!data) return false;
 
-        state.progress = data.progress;
-        state.contractSigned = !!data.contractSigned;
-        state.introSeen = !!data.introSeen;
-        if (data.currentMap && MAPS[data.currentMap]) {
-          state.currentMap = data.currentMap;
-        }
-        if (data.player) {
-          state.player.x = data.player.x ?? state.player.x;
-          state.player.y = data.player.y ?? state.player.y;
-          state.player.dir = data.player.dir ?? state.player.dir;
-          state.player.hp = data.player.hp ?? 100;
-          state.player.maxHp = data.player.maxHp ?? 100;
-        }
-        return true;
-      } catch (e) {
-        console.warn('Erro ao carregar do localStorage:', e);
-        return false;
+      state.progress = data.progress;
+      state.contractSigned = !!data.contractSigned;
+      state.introSeen = !!data.introSeen;
+      if (data.currentMap && MAPS[data.currentMap]) {
+        state.currentMap = data.currentMap;
       }
+      if (data.player) {
+        state.player.x = data.player.x ?? state.player.x;
+        state.player.y = data.player.y ?? state.player.y;
+        state.player.dir = data.player.dir ?? state.player.dir;
+        state.player.hp = data.player.hp ?? 100;
+        state.player.maxHp = data.player.maxHp ?? 100;
+      }
+      return true;
     },
     hasSave() {
-      try {
-        return !!localStorage.getItem(this.KEY);
-      } catch (e) {
-        return false;
-      }
+      return saveSystem.hasSave();
     },
     clear() {
-      try {
-        localStorage.removeItem(this.KEY);
-      } catch (e) {}
+      saveSystem.clear();
     }
   };
 
