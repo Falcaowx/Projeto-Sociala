@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
 import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 import { HpCard } from './components/battle/HpCard';
+import { BadgeTray } from './components/hud/BadgeTray';
 
 function Hud() {
   return (
@@ -15,39 +16,7 @@ function Hud() {
         </div>
       </div>
       <div className="hud-right">
-        <div
-          className="badges-tray"
-          title="Insígnias do Curso de Desenvolvimento de Sistemas"
-        >
-          <div
-            className="badge-slot"
-            id="badge-dev"
-            title="Insígnia do Código (Desenvolvimento)"
-          >
-            💻
-          </div>
-          <div
-            className="badge-slot"
-            id="badge-manut"
-            title="Insígnia do Hardware (Manutenção)"
-          >
-            🔧
-          </div>
-          <div
-            className="badge-slot"
-            id="badge-adm"
-            title="Insígnia da Gestão (Administração)"
-          >
-            📊
-          </div>
-          <div
-            className="badge-slot"
-            id="badge-redes"
-            title="Insígnia da Conexão (Redes)"
-          >
-            🌐
-          </div>
-        </div>
+        <BadgeTray />
         <button
           className="hud-btn"
           id="btnBurrito"
