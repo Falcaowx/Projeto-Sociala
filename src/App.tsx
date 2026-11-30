@@ -3,6 +3,7 @@ import { GameCanvas } from './components/canvas/GameCanvas';
 import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 import { HpCard } from './components/battle/HpCard';
 import { Hud } from './components/hud/Hud';
+import { DialogueOverlay } from './components/dialogue/DialogueOverlay';
 
 function TitleScreen() {
   return (
@@ -93,25 +94,6 @@ function CharSelectOverlay() {
         ▶ CONFIRMAR ESCOLHA
       </button>
       <div className="blink-text">TOQUE NO CARD OU USE ◀ ▶ + BOTÃO A</div>
-    </div>
-  );
-}
-
-function DialogueOverlay() {
-  return (
-    <div id="dialogueOverlay">
-      <div className="fr-dialogue-box">
-        <div className="dialogue-portrait-wrap">
-          <SpriteCanvas id="portraitCanvas" width={56} height={56} />
-        </div>
-        <div className="dialogue-content">
-          <div className="dialogue-speaker" id="dialogueSpeaker">
-            GUIA
-          </div>
-          <div className="dialogue-text" id="dialogueText" />
-        </div>
-        <div className="dialogue-next">▼</div>
-      </div>
     </div>
   );
 }
