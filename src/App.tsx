@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { GameCanvas } from './components/canvas/GameCanvas';
 
 function Hud() {
   return (
@@ -540,7 +541,7 @@ export default function App() {
       <Hud />
       <div className="screen-bezel">
         <div className="screen-viewport">
-          <canvas id="gameCanvas" width={480} height={320} />
+          <GameCanvas />
           <div className="fade-overlay" id="fadeOverlay" />
           <TitleScreen />
           <CharSelectOverlay />
