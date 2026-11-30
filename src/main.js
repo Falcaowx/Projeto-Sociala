@@ -1,3 +1,5 @@
+import { SaveSystem } from './systems/SaveSystem';
+
 const gameApi = (() => {
   'use strict';
 
@@ -181,88 +183,6 @@ const gameApi = (() => {
     }
   };
 
-  /* ==========================================================================
-     SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
-  ========================================================================== */
-  const Storage = {
-    KEY: 'jornada_ds_v2_save',
-    save() {
-      try {
-        const data = {
-          playerChar: state.playerChar,
-          progress: state.progress,
-          contractSigned: state.contractSigned,
-          introSeen: state.introSeen,
-          schoolIntroSeen: state.schoolIntroSeen,
-          showered: state.showered,
-          hasBurrito: state.hasBurrito,
-          burritoActive: state.burritoActive,
-          currentMap: state.currentMap,
-          player: {
-            x: Math.round(state.player.x),
-            y: Math.round(state.player.y),
-            dir: state.player.dir,
-            hp: state.player.hp,
-            maxHp: state.player.maxHp
-          },
-          savedAt: Date.now()
-        };
-        localStorage.setItem(this.KEY, JSON.stringify(data));
-        showSaveNotice();
-        return true;
-      } catch (e) {
-        console.warn('Erro ao salvar no localStorage:', e);
-        return false;
-      }
-    },
-    load() {
-      try {
-        const raw = localStorage.getItem(this.KEY);
-        if (!raw) return false;
-        const data = JSON.parse(raw);
-        if (!data || !data.progress) return false;
-
-        if (data.playerChar === 'lucas' || data.playerChar === 'helena') {
-          state.playerChar = data.playerChar;
-        }
-        state.progress = data.progress;
-        state.contractSigned = !!data.contractSigned;
-        state.introSeen = !!data.introSeen;
-        state.schoolIntroSeen = !!data.schoolIntroSeen;
-        state.showered = !!data.showered;
-        state.hasBurrito = !!data.hasBurrito;
-        state.burritoActive = !!data.burritoActive;
-        if (data.currentMap && MAPS[data.currentMap]) {
-          state.currentMap = data.currentMap;
-        }
-        if (data.player) {
-          state.player.x = data.player.x ?? state.player.x;
-          state.player.y = data.player.y ?? state.player.y;
-          state.player.dir = data.player.dir ?? state.player.dir;
-          state.player.hp = data.player.hp ?? 100;
-          state.player.maxHp = data.player.maxHp ?? 100;
-        }
-        syncCharacterUI();
-        return true;
-      } catch (e) {
-        console.warn('Erro ao carregar do localStorage:', e);
-        return false;
-      }
-    },
-    hasSave() {
-      try {
-        return !!localStorage.getItem(this.KEY);
-      } catch (e) {
-        return false;
-      }
-    },
-    clear() {
-      try {
-        localStorage.removeItem(this.KEY);
-      } catch (e) {}
-    }
-  };
-
   function showSaveNotice() {
     const el = document.getElementById('saveToast');
     if (!el) return;
@@ -305,6 +225,55 @@ const gameApi = (() => {
     },
     keys: { up: false, down: false, left: false, right: false }
   };
+
+  /* ==========================================================================
+     SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
+  ========================================================================== */
+  const Storage = new SaveSystem(
+    () => ({
+      playerChar: state.playerChar,
+      progress: state.progress,
+      contractSigned: state.contractSigned,
+      introSeen: state.introSeen,
+      schoolIntroSeen: state.schoolIntroSeen,
+      showered: state.showered,
+      hasBurrito: state.hasBurrito,
+      burritoActive: state.burritoActive,
+      currentMap: state.currentMap,
+      player: {
+        x: Math.round(state.player.x),
+        y: Math.round(state.player.y),
+        dir: state.player.dir,
+        hp: state.player.hp,
+        maxHp: state.player.maxHp
+      },
+      savedAt: Date.now()
+    }),
+    (data) => {
+      if (data.playerChar === 'lucas' || data.playerChar === 'helena') {
+        state.playerChar = data.playerChar;
+      }
+      state.progress = data.progress;
+      state.contractSigned = !!data.contractSigned;
+      state.introSeen = !!data.introSeen;
+      state.schoolIntroSeen = !!data.schoolIntroSeen;
+      state.showered = !!data.showered;
+      state.hasBurrito = !!data.hasBurrito;
+      state.burritoActive = !!data.burritoActive;
+      if (data.currentMap && MAPS[data.currentMap]) {
+        state.currentMap = data.currentMap;
+      }
+      if (data.player) {
+        state.player.x = data.player.x ?? state.player.x;
+        state.player.y = data.player.y ?? state.player.y;
+        state.player.dir = data.player.dir ?? state.player.dir;
+        state.player.hp = data.player.hp ?? 100;
+        state.player.maxHp = data.player.maxHp ?? 100;
+      }
+      syncCharacterUI();
+    },
+    showSaveNotice
+  );
 
   function getCast() {
     if (state.playerChar === 'lucas') {
