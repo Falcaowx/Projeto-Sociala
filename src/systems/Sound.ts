@@ -82,6 +82,61 @@ class SoundSystem {
     this.tone(480, 0.09, 'triangle', 0.07, 0.07);
   }
 
+  public sweep(
+    f1: number,
+    f2: number,
+    dur: number = 0.25,
+    type: OscillatorType = 'sawtooth',
+    vol: number = 0.07,
+    delay: number = 0
+  ): void {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    try {
+      const t0 = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f1, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t0 + dur);
+      gain.gain.setValueAtTime(vol, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur);
+    } catch {
+      // Ignora erro de áudio
+    }
+  }
+
+  public rooster(): void {
+    this.sweep(520, 660, 0.09, 'sawtooth', 0.08, 0);
+    this.sweep(620, 740, 0.09, 'sawtooth', 0.08, 0.12);
+    this.sweep(580, 780, 0.09, 'sawtooth', 0.08, 0.24);
+    this.sweep(880, 620, 0.42, 'sawtooth', 0.09, 0.36);
+  }
+
+  public shower(): void {
+    for (let i = 0; i < 8; i++) {
+      const frequency = 900 + Math.random() * 700;
+      this.tone(frequency, 0.08, 'triangle', 0.05, i * 0.08);
+    }
+    this.heal();
+  }
+
+  public eat(): void {
+    this.tone(380, 0.07, 'square', 0.07, 0);
+    this.tone(520, 0.07, 'square', 0.07, 0.08);
+    this.tone(780, 0.14, 'triangle', 0.09, 0.16);
+  }
+
+  public shot(): void {
+    this.sweep(340, 65, 0.16, 'sawtooth', 0.11, 0);
+    this.tone(120, 0.12, 'square', 0.09, 0.02);
+  }
+
   public hit(): void {
     this.tone(180, 0.09, 'sawtooth', 0.08, 0);
     this.tone(110, 0.12, 'square', 0.07, 0.06);

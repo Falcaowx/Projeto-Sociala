@@ -1,3 +1,8 @@
+import { Sound } from './systems/Sound';
+import { DialogueSystem } from './systems/DialogueSystem';
+import { SaveSystem } from './systems/SaveSystem';
+import { InputSystem } from './systems/InputSystem';
+
 const gameApi = (() => {
   'use strict';
 
@@ -7,261 +12,6 @@ const gameApi = (() => {
   const BASE_PLAYER_SPEED = 2.4;
   const CANVAS_WIDTH = 480;
   const CANVAS_HEIGHT = 320;
-
-  /* ==========================================================================
-     1. SISTEMA DE ÁUDIO 8-BIT (WEB AUDIO API — SEM ARQUIVOS EXTERNOS)
-  ========================================================================== */
-  const Sound = {
-    ctx: null,
-    enabled: true,
-    init() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    },
-    tone(freq, dur = 0.08, type = 'square', vol = 0.06, delay = 0) {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-      try {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
-        gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + dur);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(this.ctx.currentTime + delay);
-        osc.stop(this.ctx.currentTime + delay + dur);
-      } catch (e) {}
-    },
-    sweep(f1, f2, dur = 0.25, type = 'sawtooth', vol = 0.07, delay = 0) {
-      if (!this.enabled) return;
-      this.init();
-      if (!this.ctx) return;
-      try {
-        const t0 = this.ctx.currentTime + delay;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(f1, t0);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t0 + dur);
-        gain.gain.setValueAtTime(vol, t0);
-        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + dur);
-      } catch (e) {}
-    },
-    beep() { this.tone(660, 0.06, 'square', 0.05); },
-    select() { this.tone(880, 0.07, 'square', 0.05); },
-    door() {
-      this.tone(320, 0.07, 'triangle', 0.07, 0);
-      this.tone(480, 0.09, 'triangle', 0.07, 0.07);
-    },
-    rooster() {
-      // Cacarejo 8-bit de galo ("có-co-ro-cóóó!")
-      this.sweep(520, 660, 0.09, 'sawtooth', 0.08, 0.00);
-      this.sweep(620, 740, 0.09, 'sawtooth', 0.08, 0.12);
-      this.sweep(580, 780, 0.09, 'sawtooth', 0.08, 0.24);
-      this.sweep(880, 620, 0.42, 'sawtooth', 0.09, 0.36);
-    },
-    shower() {
-      for (let i = 0; i < 8; i++) {
-        const f = 900 + Math.random() * 700;
-        this.tone(f, 0.08, 'triangle', 0.05, i * 0.08);
-      }
-      this.heal();
-    },
-    eat() {
-      this.tone(380, 0.07, 'square', 0.07, 0);
-      this.tone(520, 0.07, 'square', 0.07, 0.08);
-      this.tone(780, 0.14, 'triangle', 0.09, 0.16);
-    },
-    shot() {
-      this.sweep(340, 65, 0.16, 'sawtooth', 0.11, 0);
-      this.tone(120, 0.12, 'square', 0.09, 0.02);
-    },
-    hit() {
-      this.tone(180, 0.09, 'sawtooth', 0.08, 0);
-      this.tone(110, 0.12, 'square', 0.07, 0.06);
-    },
-    crit() {
-      this.tone(520, 0.06, 'square', 0.08, 0);
-      this.tone(780, 0.06, 'square', 0.08, 0.06);
-      this.tone(1040, 0.14, 'square', 0.09, 0.12);
-    },
-    error() {
-      this.tone(200, 0.12, 'sawtooth', 0.07, 0);
-      this.tone(140, 0.16, 'sawtooth', 0.07, 0.11);
-    },
-    heal() {
-      const notes = [523, 523, 523, 659, 784];
-      notes.forEach((n, i) => this.tone(n, 0.11, 'triangle', 0.08, i * 0.11));
-    },
-    success() {
-      const notes = [523, 659, 784, 1046];
-      notes.forEach((n, i) => this.tone(n, 0.11, 'square', 0.06, i * 0.09));
-    },
-    fanfare() {
-      const notes = [523, 659, 784, 659, 784, 1046];
-      notes.forEach((n, i) => this.tone(n, 0.14, 'square', 0.07, i * 0.12));
-    },
-
-    // --- REPRODUTOR DE TRILHA CHIPTUNE 8-BIT EM LOOP (BGM) ---
-    bgmMode: null,
-    bgmTimer: null,
-    bgmStep: 0,
-    exploreMelody: [
-      330, 392, 440, 494, 523, 494, 440, 392,
-      330, 349, 392, 440, 392, 349, 330, 294,
-      330, 392, 523, 659, 587, 523, 494, 440,
-      392, 440, 494, 523, 587, 494, 523, 0
-    ],
-    exploreBass: [
-      131, 196, 131, 196, 175, 220, 175, 220,
-      147, 220, 147, 220, 196, 247, 196, 247,
-      131, 196, 131, 196, 175, 220, 175, 220,
-      196, 247, 196, 247, 131, 196, 131, 0
-    ],
-    battleMelody: [
-      294, 330, 349, 392, 440, 440, 523, 440,
-      392, 349, 392, 440, 349, 330, 294, 261,
-      294, 294, 349, 349, 440, 440, 587, 523,
-      440, 392, 349, 330, 294, 330, 294, 0
-    ],
-    battleBass: [
-      73, 147, 73, 147, 87, 175, 87, 175,
-      98, 196, 98, 196, 73, 147, 73, 147,
-      73, 147, 73, 147, 87, 175, 87, 175,
-      110, 220, 110, 220, 73, 147, 73, 0
-    ],
-
-    playBgmStep() {
-      if (!this.enabled || !this.bgmMode) return;
-      const isBattle = this.bgmMode === 'battle';
-      const melody = isBattle ? this.battleMelody : this.exploreMelody;
-      const bass = isBattle ? this.battleBass : this.exploreBass;
-      const step = this.bgmStep % melody.length;
-      const mFreq = melody[step];
-      const bFreq = bass[step];
-      const dur = isBattle ? 0.12 : 0.18;
-      if (mFreq > 0) {
-        this.tone(mFreq, dur, isBattle ? 'sawtooth' : 'square', isBattle ? 0.025 : 0.018);
-      }
-      if (bFreq > 0) {
-        this.tone(bFreq, dur, 'triangle', 0.035);
-      }
-      this.bgmStep++;
-    },
-
-    setBgm(mode) {
-      if (this.bgmMode === mode) return;
-      this.stopBgm();
-      if (!mode || !this.enabled) return;
-      this.bgmMode = mode;
-      this.bgmStep = 0;
-      const interval = mode === 'battle' ? 140 : 210;
-      this.bgmTimer = setInterval(() => this.playBgmStep(), interval);
-    },
-
-    stopBgm() {
-      if (this.bgmTimer) {
-        clearInterval(this.bgmTimer);
-        this.bgmTimer = null;
-      }
-      this.bgmMode = null;
-      this.bgmStep = 0;
-    }
-  };
-
-  /* ==========================================================================
-     SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
-  ========================================================================== */
-  const Storage = {
-    KEY: 'jornada_ds_v2_save',
-    save() {
-      try {
-        const data = {
-          playerChar: state.playerChar,
-          progress: state.progress,
-          contractSigned: state.contractSigned,
-          introSeen: state.introSeen,
-          schoolIntroSeen: state.schoolIntroSeen,
-          showered: state.showered,
-          hasBurrito: state.hasBurrito,
-          burritoActive: state.burritoActive,
-          currentMap: state.currentMap,
-          player: {
-            x: Math.round(state.player.x),
-            y: Math.round(state.player.y),
-            dir: state.player.dir,
-            hp: state.player.hp,
-            maxHp: state.player.maxHp
-          },
-          savedAt: Date.now()
-        };
-        localStorage.setItem(this.KEY, JSON.stringify(data));
-        showSaveNotice();
-        return true;
-      } catch (e) {
-        console.warn('Erro ao salvar no localStorage:', e);
-        return false;
-      }
-    },
-    load() {
-      try {
-        const raw = localStorage.getItem(this.KEY);
-        if (!raw) return false;
-        const data = JSON.parse(raw);
-        if (!data || !data.progress) return false;
-
-        if (data.playerChar === 'lucas' || data.playerChar === 'helena') {
-          state.playerChar = data.playerChar;
-        }
-        state.progress = data.progress;
-        state.contractSigned = !!data.contractSigned;
-        state.introSeen = !!data.introSeen;
-        state.schoolIntroSeen = !!data.schoolIntroSeen;
-        state.showered = !!data.showered;
-        state.hasBurrito = !!data.hasBurrito;
-        state.burritoActive = !!data.burritoActive;
-        if (data.currentMap && MAPS[data.currentMap]) {
-          state.currentMap = data.currentMap;
-        }
-        if (data.player) {
-          state.player.x = data.player.x ?? state.player.x;
-          state.player.y = data.player.y ?? state.player.y;
-          state.player.dir = data.player.dir ?? state.player.dir;
-          state.player.hp = data.player.hp ?? 100;
-          state.player.maxHp = data.player.maxHp ?? 100;
-        }
-        syncCharacterUI();
-        return true;
-      } catch (e) {
-        console.warn('Erro ao carregar do localStorage:', e);
-        return false;
-      }
-    },
-    hasSave() {
-      try {
-        return !!localStorage.getItem(this.KEY);
-      } catch (e) {
-        return false;
-      }
-    },
-    clear() {
-      try {
-        localStorage.removeItem(this.KEY);
-      } catch (e) {}
-    }
-  };
 
   function showSaveNotice() {
     const el = document.getElementById('saveToast');
@@ -303,8 +53,56 @@ const gameApi = (() => {
       adm: { m1: false, m2: false, boss: false },
       redes: { m1: false, m2: false, boss: false }
     },
-    keys: { up: false, down: false, left: false, right: false }
   };
+
+  /* ==========================================================================
+     SISTEMA DE PERSISTÊNCIA LOCAL (LOCALSTORAGE) COM AUTO-SAVE
+  ========================================================================== */
+  const Storage = new SaveSystem(
+    () => ({
+      playerChar: state.playerChar,
+      progress: state.progress,
+      contractSigned: state.contractSigned,
+      introSeen: state.introSeen,
+      schoolIntroSeen: state.schoolIntroSeen,
+      showered: state.showered,
+      hasBurrito: state.hasBurrito,
+      burritoActive: state.burritoActive,
+      currentMap: state.currentMap,
+      player: {
+        x: Math.round(state.player.x),
+        y: Math.round(state.player.y),
+        dir: state.player.dir,
+        hp: state.player.hp,
+        maxHp: state.player.maxHp
+      },
+      savedAt: Date.now()
+    }),
+    (data) => {
+      if (data.playerChar === 'lucas' || data.playerChar === 'helena') {
+        state.playerChar = data.playerChar;
+      }
+      state.progress = data.progress;
+      state.contractSigned = !!data.contractSigned;
+      state.introSeen = !!data.introSeen;
+      state.schoolIntroSeen = !!data.schoolIntroSeen;
+      state.showered = !!data.showered;
+      state.hasBurrito = !!data.hasBurrito;
+      state.burritoActive = !!data.burritoActive;
+      if (data.currentMap && MAPS[data.currentMap]) {
+        state.currentMap = data.currentMap;
+      }
+      if (data.player) {
+        state.player.x = data.player.x ?? state.player.x;
+        state.player.y = data.player.y ?? state.player.y;
+        state.player.dir = data.player.dir ?? state.player.dir;
+        state.player.hp = data.player.hp ?? 100;
+        state.player.maxHp = data.player.maxHp ?? 100;
+      }
+      syncCharacterUI();
+    },
+    showSaveNotice
+  );
 
   function getCast() {
     if (state.playerChar === 'lucas') {
@@ -1102,58 +900,24 @@ const gameApi = (() => {
   /* ==========================================================================
      5. SISTEMA DE DIÁLOGOS ESTILO FIRERED
   ========================================================================== */
-  const Dialogue = {
-    queue: [],
-    current: null,
-    charIndex: 0,
-    typingTimer: null,
-    onComplete: null,
-
-    start(lines, onComplete = null) {
-      this.queue = [...lines];
-      this.onComplete = onComplete;
-      state.mode = 'dialogue';
-      document.getElementById('dialogueOverlay').classList.add('active');
-      this.nextLine();
+  const Dialogue = new DialogueSystem({
+    setMode: (mode) => {
+      state.mode = mode;
     },
-
-    nextLine() {
-      if (this.typingTimer) {
-        clearInterval(this.typingTimer);
-        this.typingTimer = null;
-        if (this.current && this.charIndex < this.current.text.length) {
-          document.getElementById('dialogueText').textContent = this.current.text;
-          this.charIndex = this.current.text.length;
-          return;
-        }
-      }
-
-      if (this.queue.length === 0) {
-        document.getElementById('dialogueOverlay').classList.remove('active');
-        state.mode = 'explore';
-        const cb = this.onComplete;
-        this.onComplete = null;
-        if (cb) cb();
-        return;
-      }
-
-      Sound.beep();
-      this.current = this.queue.shift();
-      this.charIndex = 0;
-      document.getElementById('dialogueSpeaker').textContent = this.current.speaker;
-      document.getElementById('dialogueText').textContent = '';
-      renderPortrait('portraitCanvas', this.current.char || getCast().heroKey, this.current.char2 || null);
-
-      this.typingTimer = setInterval(() => {
-        this.charIndex++;
-        document.getElementById('dialogueText').textContent = this.current.text.slice(0, this.charIndex);
-        if (this.charIndex >= this.current.text.length) {
-          clearInterval(this.typingTimer);
-          this.typingTimer = null;
-        }
-      }, 18);
-    }
-  };
+    showOverlay: () => document.getElementById('dialogueOverlay').classList.add('active'),
+    hideOverlay: () => document.getElementById('dialogueOverlay').classList.remove('active'),
+    setSpeaker: (speaker) => {
+      document.getElementById('dialogueSpeaker').textContent = speaker;
+    },
+    setText: (text) => {
+      document.getElementById('dialogueText').textContent = text;
+    },
+    getDefaultCharacter: () => getCast().heroKey,
+    renderPortrait: (character, secondCharacter) => {
+      renderPortrait('portraitCanvas', character, secondCharacter);
+    },
+    playBeep: () => Sound.beep()
+  });
 
   /* ==========================================================================
      6. HUD E SISTEMA DO GUIA DINÂMICO
@@ -4109,16 +3873,16 @@ const gameApi = (() => {
         if (!this.active || this.modeType !== 'raycaster') return;
         if (shootCd > 0) shootCd--;
         if (flash > 0) flash--;
-        if (state.keys.left) angle -= 0.055;
-        if (state.keys.right) angle += 0.055;
-        if (state.keys.up) {
+        if (Input.keys.left) angle -= 0.055;
+        if (Input.keys.right) angle += 0.055;
+        if (Input.keys.up) {
           const nx = px + Math.cos(angle) * 0.065;
           const ny = py + Math.sin(angle) * 0.065;
           if (canWalk(nx, py)) px = nx;
           if (canWalk(px, ny)) py = ny;
           bob += 0.22;
         }
-        if (state.keys.down) {
+        if (Input.keys.down) {
           const nx = px - Math.cos(angle) * 0.065;
           const ny = py - Math.sin(angle) * 0.065;
           if (canWalk(nx, py)) px = nx;
@@ -4246,10 +4010,10 @@ const gameApi = (() => {
       if (overlay) overlay.classList.remove('active');
 
       state.mode = 'explore';
-      state.keys.up = false;
-      state.keys.down = false;
-      state.keys.left = false;
-      state.keys.right = false;
+      Input.keys.up = false;
+      Input.keys.down = false;
+      Input.keys.left = false;
+      Input.keys.right = false;
       Sound.beep();
       if (Sound.enabled) Sound.setBgm('explore');
     }
@@ -4267,10 +4031,10 @@ const gameApi = (() => {
     const currentSpeed = state.burritoActive ? BASE_PLAYER_SPEED * 1.1 : BASE_PLAYER_SPEED;
 
     let dx = 0, dy = 0;
-    if (state.keys.up) { dy = -currentSpeed; state.player.dir = 'up'; }
-    else if (state.keys.down) { dy = currentSpeed; state.player.dir = 'down'; }
-    else if (state.keys.left) { dx = -currentSpeed; state.player.dir = 'left'; }
-    else if (state.keys.right) { dx = currentSpeed; state.player.dir = 'right'; }
+    if (Input.keys.up) { dy = -currentSpeed; state.player.dir = 'up'; }
+    else if (Input.keys.down) { dy = currentSpeed; state.player.dir = 'down'; }
+    else if (Input.keys.left) { dx = -currentSpeed; state.player.dir = 'left'; }
+    else if (Input.keys.right) { dx = currentSpeed; state.player.dir = 'right'; }
 
     if (dx !== 0 || dy !== 0) {
       const nx = state.player.x + dx;
@@ -4292,7 +4056,7 @@ const gameApi = (() => {
             if (showerPromptCooldown === 0) {
               showerPromptCooldown = 60;
               Sound.error();
-              state.keys.down = false;
+              Input.keys.down = false;
               Dialogue.start([
                 {
                   speaker: getCast().heroUpper,
@@ -4400,93 +4164,23 @@ const gameApi = (() => {
     updateHUD();
   }
 
-  // Teclado
-  window.addEventListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
-    if (state.mode === 'doom') {
-      if (k === 'escape') {
-        e.preventDefault();
-        DoomGame.stop();
-      }
-      return; // Deixa o emulador js-dos receber todas as teclas reais do DOOM
-    }
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
-      if (state.mode !== 'contract') e.preventDefault();
-    }
-
-    if (state.mode === 'title' && (k === 'enter' || k === ' ' || k === 'z')) {
-      openCharSelectFromTitle();
-      return;
-    }
-
-    if (state.mode === 'charSelect') {
-      if (k === 'arrowleft' || k === 'a') selectCharCard('lucas');
-      else if (k === 'arrowright' || k === 'd') selectCharCard('helena');
-      else if (k === 'enter' || k === ' ' || k === 'z') confirmCharacterAndStart();
-      else if (k === 'escape' || k === 'x') {
-        Sound.beep();
-        document.getElementById('charSelectScreen').classList.remove('active');
-        document.getElementById('titleScreen').classList.add('active');
-        state.mode = 'title';
-      }
-      return;
-    }
-
-    if (k === 'arrowup' || k === 'w') state.keys.up = true;
-    if (k === 'arrowdown' || k === 's') state.keys.down = true;
-    if (k === 'arrowleft' || k === 'a') state.keys.left = true;
-    if (k === 'arrowright' || k === 'd') state.keys.right = true;
-
-    if (k === 'z' || k === 'enter' || k === ' ') {
-      if (state.mode === 'doom') DoomGame.shoot();
-      else interact();
-    }
-    if (k === 'x' || k === 'escape') {
-      if (state.mode === 'doom') DoomGame.stop();
-      else if (state.mode === 'minigame') closeMinigame();
-    }
-  });
-
-  window.addEventListener('keyup', (e) => {
-    const k = e.key.toLowerCase();
-    if (k === 'arrowup' || k === 'w') state.keys.up = false;
-    if (k === 'arrowdown' || k === 's') state.keys.down = false;
-    if (k === 'arrowleft' || k === 'a') state.keys.left = false;
-    if (k === 'arrowright' || k === 'd') state.keys.right = false;
-  });
-
-  // D-Pad na Tela (Mouse + Touch)
-  const DOOM_DIR_KEYS = { up: 38, down: 40, left: 37, right: 39 };
-  document.querySelectorAll('.dpad-btn').forEach(btn => {
-    const dir = btn.dataset.dir;
-    const press = (e) => {
-      e.preventDefault();
-      btn.classList.add('pressed');
-      if (state.mode === 'charSelect') {
-        if (dir === 'left') selectCharCard('lucas');
-        if (dir === 'right') selectCharCard('helena');
-        return;
-      }
-      if (state.mode === 'doom') {
-        DoomGame.sendKey(DOOM_DIR_KEYS[dir], true);
-        return;
-      }
-      state.keys[dir] = true;
-    };
-    const release = (e) => {
-      e.preventDefault();
-      state.keys[dir] = false;
-      btn.classList.remove('pressed');
-      if (state.mode === 'doom') {
-        DoomGame.sendKey(DOOM_DIR_KEYS[dir], false);
-      }
-    };
-    btn.addEventListener('mousedown', press);
-    btn.addEventListener('mouseup', release);
-    btn.addEventListener('mouseleave', release);
-    btn.addEventListener('touchstart', press, { passive: false });
-    btn.addEventListener('touchend', release, { passive: false });
-    btn.addEventListener('touchcancel', release, { passive: false });
+  const Input = new InputSystem({
+    getMode: () => state.mode,
+    startCharacterSelection: openCharSelectFromTitle,
+    selectCharacter: selectCharCard,
+    confirmCharacter: confirmCharacterAndStart,
+    cancelCharacterSelection: () => {
+      Sound.beep();
+      document.getElementById('charSelectScreen').classList.remove('active');
+      document.getElementById('titleScreen').classList.add('active');
+      state.mode = 'title';
+    },
+    interact,
+    closeMinigame,
+    stopDoom: () => DoomGame.stop(),
+    shootDoom: () => DoomGame.shoot(),
+    sendDoomKey: (keyCode, pressed) => DoomGame.sendKey(keyCode, pressed),
+    playBeep: () => Sound.beep()
   });
 
   // Botões GBA e UI
