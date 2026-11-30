@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { GameCanvas } from './components/canvas/GameCanvas';
+import { SpriteCanvas } from './components/canvas/SpriteCanvas';
 
 function Hud() {
   return (
@@ -88,21 +89,11 @@ function TitleScreen() {
       </div>
       <div className="title-chars">
         <div className="title-char-card">
-          <canvas
-            id="titleLucas"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="titleLucas" width={48} height={48} />
           <span>LUCAS</span>
         </div>
         <div className="title-char-card">
-          <canvas
-            id="titleHelena"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="titleHelena" width={48} height={48} />
           <span>HELENA</span>
         </div>
       </div>
@@ -149,12 +140,7 @@ function CharSelectOverlay() {
             padding: '8px 12px'
           }}
         >
-          <canvas
-            id="selectLucasCanvas"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="selectLucasCanvas" width={48} height={48} />
           <span>JOGAR COM LUCAS</span>
           <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Helena</small>
         </div>
@@ -167,12 +153,7 @@ function CharSelectOverlay() {
             padding: '8px 12px'
           }}
         >
-          <canvas
-            id="selectHelenaCanvas"
-            width={48}
-            height={48}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="selectHelenaCanvas" width={48} height={48} />
           <span>JOGAR COM HELENA</span>
           <small style={{ fontSize: 8, color: '#fde047' }}>Guia: Lucas</small>
         </div>
@@ -190,12 +171,7 @@ function DialogueOverlay() {
     <div id="dialogueOverlay">
       <div className="fr-dialogue-box">
         <div className="dialogue-portrait-wrap">
-          <canvas
-            id="portraitCanvas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="portraitCanvas" width={56} height={56} />
         </div>
         <div className="dialogue-content">
           <div className="dialogue-speaker" id="dialogueSpeaker">
@@ -253,23 +229,13 @@ function BattleOverlay() {
             </div>
           </div>
           <div className="sprite-stage">
-            <canvas
-              id="bossSpriteCanvas"
-              width={112}
-              height={72}
-              className="battle-sprite-canvas"
-            />
+            <SpriteCanvas id="bossSpriteCanvas" width={112} height={72} />
             <div className="sprite-platform" />
           </div>
         </div>
         <div className="battle-row-bottom">
           <div className="sprite-stage">
-            <canvas
-              id="playerSpriteCanvas"
-              width={84}
-              height={72}
-              className="battle-sprite-canvas"
-            />
+            <SpriteCanvas id="playerSpriteCanvas" width={84} height={72} />
             <div className="sprite-platform" />
           </div>
           <div className="hp-card">
@@ -440,21 +406,11 @@ function HallOfFameOverlay() {
       </div>
       <div className="title-chars">
         <div className="title-char-card">
-          <canvas
-            id="hofHeroCanvas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="hofHeroCanvas" width={56} height={56} />
           <span id="hofHeroRole">NOVO ALUNO DS</span>
         </div>
         <div className="title-char-card">
-          <canvas
-            id="hofGuideCanvas"
-            width={56}
-            height={56}
-            className="battle-sprite-canvas"
-          />
+          <SpriteCanvas id="hofGuideCanvas" width={56} height={56} />
           <span id="hofGuideRole">GUIA HELENA</span>
         </div>
       </div>
