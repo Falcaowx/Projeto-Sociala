@@ -29,22 +29,14 @@ import {
 } from './data/dialogues';
 import { MAPS as MAP_DATA } from './data/maps';
 import { getBossData } from './data/bosses';
-import {
-  ADM_M1_CONFIG,
-  ADM_M1_SCENARIOS,
-  ADM_M2_CONFIG,
-  ADM_M2_TASKS,
-  DEV_M1_QUESTIONS,
-  DEV_M2_SHUFFLE_ORDER,
-  getDevM2Steps,
-  MANUT_M1_PARTS,
-  MANUT_M1_SLOT_ORDER,
-  MANUT_M2_CONFIG,
-  MINIGAME_DELAYS,
-  REDES_M1_ORDER,
-  REDES_M1_SHUFFLE_ORDER,
-  REDES_M2_CONFIG
-} from './data/minigames';
+import { runDevM1 } from './minigames/devM1';
+import { runDevM2 } from './minigames/devM2';
+import { runManutM1 } from './minigames/manutM1';
+import { runManutM2 } from './minigames/manutM2';
+import { runAdmM1 } from './minigames/admM1';
+import { runAdmM2 } from './minigames/admM2';
+import { runRedesM1 } from './minigames/redesM1';
+import { runRedesM2 } from './minigames/redesM2';
 
 const gameApi = (() => {
   'use strict';
@@ -538,22 +530,46 @@ const gameApi = (() => {
   }
 
   function openMinigameScreen(area, mNum) {
-    state.mode = 'minigame';
     const overlay = document.getElementById('minigameOverlay');
     const body = document.getElementById('mgBody');
     const feedback = document.getElementById('mgFeedback');
+    const title = document.getElementById('mgTitle');
+    const status = document.getElementById('mgStatus');
+    if (!overlay || !body || !feedback || !title || !status) return;
+
+    state.mode = 'minigame';
     feedback.textContent = '';
     body.innerHTML = '';
     overlay.classList.add('active');
+    const context = {
+      body,
+      feedback,
+      title,
+      status,
+      sound: Sound,
+      completeMission: missionNumber => completeMission('dev', missionNumber)
+    };
+    const manutContext = {
+      ...context,
+      completeMission: missionNumber => completeMission('manut', missionNumber)
+    };
+    const admContext = {
+      ...context,
+      completeMission: missionNumber => completeMission('adm', missionNumber)
+    };
+    const redesContext = {
+      ...context,
+      completeMission: missionNumber => completeMission('redes', missionNumber)
+    };
 
-    if (area === 'dev' && mNum === 1) runDevM1(body, feedback);
-    else if (area === 'dev' && mNum === 2) runDevM2(body, feedback);
-    else if (area === 'manut' && mNum === 1) runManutM1(body, feedback);
-    else if (area === 'manut' && mNum === 2) runManutM2(body, feedback);
-    else if (area === 'adm' && mNum === 1) runAdmM1(body, feedback);
-    else if (area === 'adm' && mNum === 2) runAdmM2(body, feedback);
-    else if (area === 'redes' && mNum === 1) runRedesM1(body, feedback);
-    else if (area === 'redes' && mNum === 2) runRedesM2(body, feedback);
+    if (area === 'dev' && mNum === 1) activeMinigameCleanup = runDevM1(context);
+    else if (area === 'dev' && mNum === 2) activeMinigameCleanup = runDevM2({ ...context, heroName: getCast().heroName });
+    else if (area === 'manut' && mNum === 1) activeMinigameCleanup = runManutM1(manutContext);
+    else if (area === 'manut' && mNum === 2) activeMinigameCleanup = runManutM2(manutContext);
+    else if (area === 'adm' && mNum === 1) activeMinigameCleanup = runAdmM1(admContext);
+    else if (area === 'adm' && mNum === 2) activeMinigameCleanup = runAdmM2(admContext);
+    else if (area === 'redes' && mNum === 1) activeMinigameCleanup = runRedesM1(redesContext);
+    else if (area === 'redes' && mNum === 2) activeMinigameCleanup = runRedesM2(redesContext);
   }
 
   function startMinigame(area, mNum) {
@@ -567,442 +583,6 @@ const gameApi = (() => {
     Dialogue.start(intro, () => {
       openMinigameScreen(area, mNum);
     }, { endMode: 'minigame' });
-  }
-
-  // --- DEV MISSÃO 1: CAÇA AOS BUGS ---
-  function runDevM1(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'DEV M1: CAÇA AOS BUGS';
-    const questions = DEV_M1_QUESTIONS;
-    let idx = 0;
-
-    function render() {
-      document.getElementById('mgStatus').textContent = `Bug ${idx + 1}/3`;
-      const item = questions[idx];
-      body.innerHTML = `
-        <div class="mg-instruction">${item.q}</div>
-        <div class="mg-code-box">${item.code}</div>
-        <div class="mg-options" id="bugOpts"></div>
-      `;
-      const optsEl = body.querySelector('#bugOpts');
-      item.opts.forEach(o => {
-        const btn = document.createElement('button');
-        btn.className = 'mg-option-btn';
-        btn.textContent = o.t;
-        btn.onclick = () => {
-          if (o.ok) {
-            Sound.select();
-            btn.classList.add('correct');
-            feedback.textContent = '✓ Bug corrigido! Código compilou!';
-            idx++;
-            setTimeout(() => {
-              feedback.textContent = '';
-              if (idx >= questions.length) completeMission('dev', 1);
-              else render();
-            }, MINIGAME_DELAYS.devM1Feedback);
-          } else {
-            Sound.error();
-            btn.classList.add('wrong');
-            feedback.textContent = '✗ Ainda há erro de compilação! Tente outra correção.';
-          }
-        };
-        optsEl.appendChild(btn);
-      });
-    }
-    render();
-  }
-
-  // --- DEV MISSÃO 2: LÓGICA DE ALGORITMO ---
-  function runDevM2(body, feedback) {
-    const hero = getCast().heroName;
-    document.getElementById('mgTitle').textContent = 'DEV M2: LÓGICA DE ALGORITMO';
-    const steps = getDevM2Steps(hero);
-    const shuffled = DEV_M2_SHUFFLE_ORDER.map(stepIdx => steps[stepIdx]);
-    let nextExpected = 0;
-
-    function render() {
-      document.getElementById('mgStatus').textContent = `Ordem ${nextExpected}/5`;
-      body.innerHTML = `
-        <div class="mg-instruction">Clique nos blocos na ordem lógica correta (do início ao fim):</div>
-        <div class="mg-options" id="algoOpts"></div>
-      `;
-      const container = body.querySelector('#algoOpts');
-      shuffled.forEach(text => {
-        const stepIdx = steps.indexOf(text);
-        const btn = document.createElement('button');
-        btn.className = 'mg-option-btn';
-        btn.textContent = text.replace(/^\d+\.\s/, '▶ ');
-        if (stepIdx < nextExpected) {
-          btn.classList.add('correct');
-          btn.disabled = true;
-          btn.textContent = `✓ [${stepIdx + 1}] ` + text.replace(/^\d+\.\s/, '');
-        }
-        btn.onclick = () => {
-          if (stepIdx === nextExpected) {
-            Sound.select();
-            nextExpected++;
-            feedback.textContent = 'Boa sequência lógica!';
-            if (nextExpected === steps.length) {
-              setTimeout(() => completeMission('dev', 2), MINIGAME_DELAYS.devM2Complete);
-            } else {
-              render();
-            }
-          } else {
-            Sound.error();
-            feedback.textContent = '✗ Essa etapa vem depois! Pense na ordem lógica.';
-          }
-        };
-        container.appendChild(btn);
-      });
-    }
-    render();
-  }
-
-  // --- MANUTENÇÃO MISSÃO 1: MONTAGEM DE PC ---
-  function runManutM1(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'MANUT M1: MONTAGEM DE PC';
-    const parts = MANUT_M1_PARTS;
-    const slotsShuffled = MANUT_M1_SLOT_ORDER.map(partIdx => parts[partIdx]);
-    let selectedPart = null;
-    const matched = {};
-
-    function render() {
-      const done = Object.keys(matched).length;
-      document.getElementById('mgStatus').textContent = `Peças ${done}/4`;
-      body.innerHTML = `
-        <div class="mg-instruction">Clique em um Componente (esquerda) e depois no Slot correto (direita):</div>
-        <div class="mg-grid-2">
-          <div class="mg-options" id="partsCol"></div>
-          <div class="mg-options" id="slotsCol"></div>
-        </div>
-      `;
-      const pCol = body.querySelector('#partsCol');
-      const sCol = body.querySelector('#slotsCol');
-
-      parts.forEach(p => {
-        const b = document.createElement('button');
-        b.className = 'mg-option-btn';
-        b.textContent = p.label;
-        if (matched[p.id]) { b.classList.add('correct'); b.disabled = true; }
-        else if (selectedPart === p.id) b.classList.add('selected');
-        b.onclick = () => {
-          Sound.beep();
-          selectedPart = p.id;
-          feedback.textContent = `Selecionado: ${p.label}. Agora escolha o slot!`;
-          render();
-        };
-        pCol.appendChild(b);
-      });
-
-      slotsShuffled.forEach(s => {
-        const b = document.createElement('button');
-        b.className = 'mg-option-btn';
-        b.textContent = '🔌 ' + s.slot;
-        if (matched[s.id]) { b.classList.add('correct'); b.disabled = true; }
-        b.onclick = () => {
-          if (!selectedPart) {
-            feedback.textContent = 'Primeiro selecione um componente na esquerda!';
-            return;
-          }
-          if (selectedPart === s.id) {
-            Sound.select();
-            matched[s.id] = true;
-            selectedPart = null;
-            feedback.textContent = '✓ Encaixe perfeito!';
-            if (Object.keys(matched).length === parts.length) {
-              setTimeout(() => completeMission('manut', 1), MINIGAME_DELAYS.manutM1Complete);
-            } else render();
-          } else {
-            Sound.error();
-            feedback.textContent = '✗ Slot incompatível! Cuidado para não entortar pinos.';
-          }
-        };
-        sCol.appendChild(b);
-      });
-    }
-    render();
-  }
-
-  // --- MANUTENÇÃO MISSÃO 2: LIMPEZA TÉRMICA (TEMPO REAL) ---
-  function runManutM2(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'MANUT M2: LIMPEZA TÉRMICA';
-    let temp = MANUT_M2_CONFIG.initialTemp;
-    let timeLeft = MANUT_M2_CONFIG.initialTimeLeft;
-    let cleaned = 0;
-    const goal = MANUT_M2_CONFIG.goal;
-
-    body.innerHTML = `
-      <div class="mg-instruction">Clique rápido nos focos de poeira/calor (🔥) para baixar a temperatura abaixo de 45°C!</div>
-      <div class="mg-arena" id="dustArena" style="background: radial-gradient(circle, #292524 0%, #0c0a09 100%);"></div>
-    `;
-    const arena = body.querySelector('#dustArena');
-
-    function updateStatus() {
-      document.getElementById('mgStatus').textContent = `🌡 ${temp}°C | ⏱ ${timeLeft}s`;
-    }
-    updateStatus();
-
-    function spawnDust() {
-      const spot = document.createElement('div');
-      spot.className = 'dust-spot';
-      spot.textContent = '🔥';
-      spot.style.left = (MANUT_M2_CONFIG.spotLeftMin + Math.random() * MANUT_M2_CONFIG.spotLeftRange) + '%';
-      spot.style.top = (MANUT_M2_CONFIG.spotTopMin + Math.random() * MANUT_M2_CONFIG.spotTopRange) + '%';
-      spot.onclick = () => {
-        Sound.select();
-        spot.remove();
-        cleaned++;
-        temp = Math.max(MANUT_M2_CONFIG.minimumTemp, temp - MANUT_M2_CONFIG.tempDropPerSpot);
-        updateStatus();
-        feedback.textContent = `Limpeza ${cleaned}/${goal} — Temperatura: ${temp}°C`;
-        if (cleaned >= goal || temp <= MANUT_M2_CONFIG.successTemp) {
-          clearInterval(timer);
-          clearInterval(spawner);
-          completeMission('manut', 2);
-        }
-      };
-      arena.appendChild(spot);
-      setTimeout(() => { if (spot.parentNode) spot.remove(); }, MANUT_M2_CONFIG.spotLifetime);
-    }
-
-    spawnDust();
-    spawnDust();
-    const spawner = setInterval(spawnDust, MANUT_M2_CONFIG.spotSpawnInterval);
-    const timer = setInterval(() => {
-      timeLeft--;
-      updateStatus();
-      if (timeLeft <= 0) {
-        clearInterval(timer);
-        clearInterval(spawner);
-        Sound.error();
-        feedback.textContent = 'Tempo esgotado! Reiniciando limpeza...';
-        setTimeout(() => runManutM2(body, feedback), MANUT_M2_CONFIG.retryDelay);
-      }
-    }, MANUT_M2_CONFIG.timerInterval);
-
-    activeMinigameCleanup = () => {
-      clearInterval(timer);
-      clearInterval(spawner);
-    };
-  }
-
-  // --- ADMINISTRAÇÃO MISSÃO 1: FLUXO DE CAIXA ---
-  function runAdmM1(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'ADM M1: FLUXO DE CAIXA';
-    let saldo = ADM_M1_CONFIG.initialBalance;
-    let idx = 0;
-    const scenarios = ADM_M1_SCENARIOS;
-
-    function render() {
-      document.getElementById('mgStatus').textContent = `💰 R$ ${saldo} | Cenário ${idx + 1}/3`;
-      const s = scenarios[idx];
-      body.innerHTML = `
-        <div class="mg-instruction">Mantenha o saldo acima de R$ 1.200 até o final! ${s.q}</div>
-        <div class="mg-options" id="admOpts"></div>
-      `;
-      const opts = body.querySelector('#admOpts');
-      s.opts.forEach(o => {
-        const b = document.createElement('button');
-        b.className = 'mg-option-btn';
-        b.textContent = o.t;
-        b.onclick = () => {
-          saldo += o.delta;
-          if (o.delta > 0) Sound.select(); else Sound.error();
-          feedback.textContent = `${o.msg} (Saldo: R$ ${saldo})`;
-          idx++;
-          setTimeout(() => {
-            if (idx >= scenarios.length) {
-              if (saldo >= ADM_M1_CONFIG.minimumFinalBalance) completeMission('adm', 1);
-              else {
-                feedback.textContent = `Saldo final R$ ${saldo} ficou abaixo de R$ 1.200! Vamos replanejar.`;
-                setTimeout(() => runAdmM1(body, feedback), ADM_M1_CONFIG.retryDelay);
-              }
-            } else render();
-          }, ADM_M1_CONFIG.choiceDelay);
-        };
-        opts.appendChild(b);
-      });
-    }
-    render();
-  }
-
-  // --- ADMINISTRAÇÃO MISSÃO 2: QUADRO KANBAN ---
-  function runAdmM2(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'ADM M2: QUADRO KANBAN';
-    const tasks = ADM_M2_TASKS;
-    let idx = 0;
-    let hits = 0;
-
-    function render() {
-      document.getElementById('mgStatus').textContent = `Acertos ${hits}/${ADM_M2_CONFIG.requiredHits} | Card ${idx + 1}/${tasks.length}`;
-      const card = tasks[idx];
-      body.innerHTML = `
-        <div class="mg-instruction">Classifique a tarefa na coluna correta do Kanban:</div>
-        <div class="mg-code-box" style="text-align:center; font-size:15px; color:#fef08a;">${card.t}</div>
-        <div class="mg-grid-3">
-          <button class="btn-pixel red" data-col="urgente" style="padding:10px 6px; font-size:8px;">URGENTE / FAZER AGORA</button>
-          <button class="btn-pixel blue" data-col="planejar" style="padding:10px 6px; font-size:8px;">PLANEJAR / BACKLOG</button>
-          <button class="btn-pixel green" data-col="concluido" style="padding:10px 6px; font-size:8px;">CONCLUÍDO / ENTREGUE</button>
-        </div>
-      `;
-      body.querySelectorAll('button[data-col]').forEach(btn => {
-        btn.onclick = () => {
-          if (btn.dataset.col === card.col) {
-            Sound.select();
-            hits++;
-            feedback.textContent = '✓ Card organizado na coluna certa!';
-          } else {
-            Sound.error();
-            feedback.textContent = '✗ Essa tarefa pertencia a outra coluna!';
-          }
-          idx++;
-          setTimeout(() => {
-            if (idx >= tasks.length) {
-              if (hits >= ADM_M2_CONFIG.requiredHits) completeMission('adm', 2);
-              else {
-                feedback.textContent = `Você acertou ${hits}/${tasks.length} (precisa de ${ADM_M2_CONFIG.requiredHits}). Reorganizando quadro...`;
-                setTimeout(() => runAdmM2(body, feedback), MINIGAME_DELAYS.admM2Retry);
-              }
-            } else render();
-          }, MINIGAME_DELAYS.admM2Choice);
-        };
-      });
-    }
-    render();
-  }
-
-  // --- REDES MISSÃO 1: PADRÃO DE CABOS RJ45 ---
-  function runRedesM1(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'REDES M1: CRIMPAGEM DE CABOS';
-    const order = REDES_M1_ORDER;
-    const shuffled = REDES_M1_SHUFFLE_ORDER.map(orderIdx => order[orderIdx]);
-    let step = 0;
-
-    function render() {
-      document.getElementById('mgStatus').textContent = `Cabo ${step}/4`;
-      body.innerHTML = `
-        <div class="mg-instruction">Conecte os cabos na ordem T568A simplificada: <strong>Verde → Laranja → Azul → Marrom</strong></div>
-        <div class="mg-grid-2" id="cableBtns"></div>
-      `;
-      const box = body.querySelector('#cableBtns');
-      shuffled.forEach(c => {
-        const cIdx = order.findIndex(o => o.id === c.id);
-        const btn = document.createElement('button');
-        btn.className = 'mg-option-btn';
-        btn.style.borderLeft = `8px solid ${c.color}`;
-        btn.textContent = c.label;
-        if (cIdx < step) {
-          btn.classList.add('correct');
-          btn.disabled = true;
-          btn.textContent = '✓ CONECTADO: ' + c.label;
-        }
-        btn.onclick = () => {
-          if (cIdx === step) {
-            Sound.select();
-            step++;
-            feedback.textContent = '✓ Sinal de rede subindo!';
-            if (step === order.length) setTimeout(() => completeMission('redes', 1), MINIGAME_DELAYS.redesM1Complete);
-            else render();
-          } else {
-            Sound.error();
-            feedback.textContent = '✗ Ordem incorreta! Siga: Verde → Laranja → Azul → Marrom.';
-          }
-        };
-        box.appendChild(btn);
-      });
-    }
-    render();
-  }
-
-  // --- REDES MISSÃO 2: FIREWALL EM AÇÃO (TEMPO REAL) ---
-  function runRedesM2(body, feedback) {
-    document.getElementById('mgTitle').textContent = 'REDES M2: FIREWALL EM AÇÃO';
-    let blocked = 0;
-    let leaks = 0;
-    const goal = REDES_M2_CONFIG.goal;
-    const packets = [];
-
-    body.innerHTML = `
-      <div class="mg-instruction">CLIQUE nos pacotes VERMELHOS (Malware) para bloquear! Deixe os VERDES (HTTP) passarem!</div>
-      <div class="mg-arena" id="fwArena">
-        <div style="position:absolute; right:4px; top:4px; bottom:4px; width:24px; background:rgba(56,189,248,0.2); border-left:2px dashed #38bdf8; display:flex; align-items:center; justify-content:center; font-size:14px;">🖥️</div>
-      </div>
-    `;
-    const arena = body.querySelector('#fwArena');
-
-    function updateStatus() {
-      document.getElementById('mgStatus').textContent = `🛡️ ${blocked}/${goal} | ⚠️ Vazamentos: ${leaks}/3`;
-    }
-    updateStatus();
-
-    function spawnPacket() {
-      const isVirus = Math.random() < REDES_M2_CONFIG.virusProbability;
-      const el = document.createElement('div');
-      el.className = 'packet-item ' + (isVirus ? 'packet-virus' : 'packet-safe');
-      el.textContent = isVirus ? '☠️ MALWARE' : '🔒 HTTP OK';
-      const y = REDES_M2_CONFIG.minimumY + Math.random() * REDES_M2_CONFIG.yRange;
-      el.style.top = y + 'px';
-      el.style.left = REDES_M2_CONFIG.initialX + 'px';
-
-      const pkt = {
-        el,
-        x: REDES_M2_CONFIG.initialX,
-        speed: REDES_M2_CONFIG.baseSpeed + Math.random() * REDES_M2_CONFIG.speedRange,
-        isVirus,
-        alive: true
-      };
-      el.onclick = () => {
-        if (!pkt.alive) return;
-        pkt.alive = false;
-        el.remove();
-        if (pkt.isVirus) {
-          Sound.select();
-          blocked++;
-          feedback.textContent = '🛡️ Malware bloqueado pelo Firewall!';
-          updateStatus();
-          if (blocked >= goal) {
-            cleanup();
-            completeMission('redes', 2);
-          }
-        } else {
-          Sound.error();
-          feedback.textContent = '⚠️ Oops! Você bloqueou um pacote seguro HTTP!';
-        }
-      };
-      arena.appendChild(el);
-      packets.push(pkt);
-    }
-
-    const spawner = setInterval(spawnPacket, REDES_M2_CONFIG.spawnInterval);
-    const mover = setInterval(() => {
-      const maxW = arena.clientWidth - REDES_M2_CONFIG.serverInset;
-      packets.forEach(p => {
-        if (!p.alive) return;
-        p.x += p.speed;
-        p.el.style.left = p.x + 'px';
-        if (p.x >= maxW) {
-          p.alive = false;
-          p.el.remove();
-          if (p.isVirus) {
-            Sound.error();
-            leaks++;
-            feedback.textContent = '🚨 Um vírus invadiu o servidor!';
-            updateStatus();
-            if (leaks >= REDES_M2_CONFIG.maxLeaks) {
-              cleanup();
-              feedback.textContent = 'Muitos vírus passaram! Reiniciando Firewall...';
-              setTimeout(() => runRedesM2(body, feedback), REDES_M2_CONFIG.retryDelay);
-            }
-          }
-        }
-      });
-    }, REDES_M2_CONFIG.moveInterval);
-
-    function cleanup() {
-      clearInterval(spawner);
-      clearInterval(mover);
-    }
-    activeMinigameCleanup = cleanup;
-    spawnPacket();
   }
 
   /* ==========================================================================
