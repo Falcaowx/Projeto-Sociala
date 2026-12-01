@@ -29,6 +29,22 @@ import {
 } from './data/dialogues';
 import { MAPS as MAP_DATA } from './data/maps';
 import { getBossData } from './data/bosses';
+import {
+  ADM_M1_CONFIG,
+  ADM_M1_SCENARIOS,
+  ADM_M2_CONFIG,
+  ADM_M2_TASKS,
+  DEV_M1_QUESTIONS,
+  DEV_M2_SHUFFLE_ORDER,
+  getDevM2Steps,
+  MANUT_M1_PARTS,
+  MANUT_M1_SLOT_ORDER,
+  MANUT_M2_CONFIG,
+  MINIGAME_DELAYS,
+  REDES_M1_ORDER,
+  REDES_M1_SHUFFLE_ORDER,
+  REDES_M2_CONFIG
+} from './data/minigames';
 
 const gameApi = (() => {
   'use strict';
@@ -556,35 +572,7 @@ const gameApi = (() => {
   // --- DEV MISSÃO 1: CAÇA AOS BUGS ---
   function runDevM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'DEV M1: CAÇA AOS BUGS';
-    const questions = [
-      {
-        code: 'let nota = 8;\nif (nota = 10) {\n  console.log("Nota máxima!");\n}',
-        q: 'Qual correção resolve o bug na condição do IF?',
-        opts: [
-          { t: 'Trocar (nota = 10) por (nota === 10)', ok: true },
-          { t: 'Apagar a palavra let', ok: false },
-          { t: 'Trocar console.log por print()', ok: false }
-        ]
-      },
-      {
-        code: 'function somar(a, b) {\n  let total = a + b;\n  // Faltou devolver o resultado!\n}',
-        q: 'O que falta para a função retornar a soma?',
-        opts: [
-          { t: 'Adicionar: break total;', ok: false },
-          { t: 'Adicionar: return total;', ok: true },
-          { t: 'Trocar a + b por a - b', ok: false }
-        ]
-      },
-      {
-        code: 'let alunos = ["Lucas", "Helena"];\nconsole.log(alunos[2]); // undefined!',
-        q: 'Por que deu undefined? Como acessar "Helena"?',
-        opts: [
-          { t: 'Arrays começam no índice 0, então usar alunos[1]', ok: true },
-          { t: 'Usar alunos[3] para pegar o último', ok: false },
-          { t: 'Colocar aspas no número 2', ok: false }
-        ]
-      }
-    ];
+    const questions = DEV_M1_QUESTIONS;
     let idx = 0;
 
     function render() {
@@ -610,7 +598,7 @@ const gameApi = (() => {
               feedback.textContent = '';
               if (idx >= questions.length) completeMission('dev', 1);
               else render();
-            }, 650);
+            }, MINIGAME_DELAYS.devM1Feedback);
           } else {
             Sound.error();
             btn.classList.add('wrong');
@@ -627,14 +615,8 @@ const gameApi = (() => {
   function runDevM2(body, feedback) {
     const hero = getCast().heroName;
     document.getElementById('mgTitle').textContent = 'DEV M2: LÓGICA DE ALGORITMO';
-    const steps = [
-      `1. Ler as notas de ${hero}`,
-      '2. Calcular a média: (n1 + n2) / 2',
-      '3. Verificar SE média >= 7',
-      '4. Exibir "Aprovado em DS!"',
-      '5. Fim do algoritmo'
-    ];
-    const shuffled = [steps[2], steps[0], steps[4], steps[1], steps[3]];
+    const steps = getDevM2Steps(hero);
+    const shuffled = DEV_M2_SHUFFLE_ORDER.map(stepIdx => steps[stepIdx]);
     let nextExpected = 0;
 
     function render() {
@@ -660,7 +642,7 @@ const gameApi = (() => {
             nextExpected++;
             feedback.textContent = 'Boa sequência lógica!';
             if (nextExpected === steps.length) {
-              setTimeout(() => completeMission('dev', 2), 500);
+              setTimeout(() => completeMission('dev', 2), MINIGAME_DELAYS.devM2Complete);
             } else {
               render();
             }
@@ -678,13 +660,8 @@ const gameApi = (() => {
   // --- MANUTENÇÃO MISSÃO 1: MONTAGEM DE PC ---
   function runManutM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'MANUT M1: MONTAGEM DE PC';
-    const parts = [
-      { id: 'cpu', label: '🧠 Processador (CPU)', slot: 'Soquete LGA da Placa-Mãe' },
-      { id: 'ram', label: '📏 Memória RAM DDR4', slot: 'Slot DIMM com travas' },
-      { id: 'ssd', label: '💾 SSD NVMe M.2', slot: 'Conector M.2 de Armazenamento' },
-      { id: 'psu', label: '⚡ Fonte ATX 500W', slot: 'Conector de Energia 24 Pinos' }
-    ];
-    const slotsShuffled = [parts[2], parts[0], parts[3], parts[1]];
+    const parts = MANUT_M1_PARTS;
+    const slotsShuffled = MANUT_M1_SLOT_ORDER.map(partIdx => parts[partIdx]);
     let selectedPart = null;
     const matched = {};
 
@@ -732,7 +709,7 @@ const gameApi = (() => {
             selectedPart = null;
             feedback.textContent = '✓ Encaixe perfeito!';
             if (Object.keys(matched).length === parts.length) {
-              setTimeout(() => completeMission('manut', 1), 500);
+              setTimeout(() => completeMission('manut', 1), MINIGAME_DELAYS.manutM1Complete);
             } else render();
           } else {
             Sound.error();
@@ -748,10 +725,10 @@ const gameApi = (() => {
   // --- MANUTENÇÃO MISSÃO 2: LIMPEZA TÉRMICA (TEMPO REAL) ---
   function runManutM2(body, feedback) {
     document.getElementById('mgTitle').textContent = 'MANUT M2: LIMPEZA TÉRMICA';
-    let temp = 95;
-    let timeLeft = 18;
+    let temp = MANUT_M2_CONFIG.initialTemp;
+    let timeLeft = MANUT_M2_CONFIG.initialTimeLeft;
     let cleaned = 0;
-    const goal = 10;
+    const goal = MANUT_M2_CONFIG.goal;
 
     body.innerHTML = `
       <div class="mg-instruction">Clique rápido nos focos de poeira/calor (🔥) para baixar a temperatura abaixo de 45°C!</div>
@@ -768,28 +745,28 @@ const gameApi = (() => {
       const spot = document.createElement('div');
       spot.className = 'dust-spot';
       spot.textContent = '🔥';
-      spot.style.left = (8 + Math.random() * 80) + '%';
-      spot.style.top = (8 + Math.random() * 72) + '%';
+      spot.style.left = (MANUT_M2_CONFIG.spotLeftMin + Math.random() * MANUT_M2_CONFIG.spotLeftRange) + '%';
+      spot.style.top = (MANUT_M2_CONFIG.spotTopMin + Math.random() * MANUT_M2_CONFIG.spotTopRange) + '%';
       spot.onclick = () => {
         Sound.select();
         spot.remove();
         cleaned++;
-        temp = Math.max(38, temp - 6);
+        temp = Math.max(MANUT_M2_CONFIG.minimumTemp, temp - MANUT_M2_CONFIG.tempDropPerSpot);
         updateStatus();
         feedback.textContent = `Limpeza ${cleaned}/${goal} — Temperatura: ${temp}°C`;
-        if (cleaned >= goal || temp <= 44) {
+        if (cleaned >= goal || temp <= MANUT_M2_CONFIG.successTemp) {
           clearInterval(timer);
           clearInterval(spawner);
           completeMission('manut', 2);
         }
       };
       arena.appendChild(spot);
-      setTimeout(() => { if (spot.parentNode) spot.remove(); }, 2200);
+      setTimeout(() => { if (spot.parentNode) spot.remove(); }, MANUT_M2_CONFIG.spotLifetime);
     }
 
     spawnDust();
     spawnDust();
-    const spawner = setInterval(spawnDust, 850);
+    const spawner = setInterval(spawnDust, MANUT_M2_CONFIG.spotSpawnInterval);
     const timer = setInterval(() => {
       timeLeft--;
       updateStatus();
@@ -798,9 +775,9 @@ const gameApi = (() => {
         clearInterval(spawner);
         Sound.error();
         feedback.textContent = 'Tempo esgotado! Reiniciando limpeza...';
-        setTimeout(() => runManutM2(body, feedback), 1100);
+        setTimeout(() => runManutM2(body, feedback), MANUT_M2_CONFIG.retryDelay);
       }
-    }, 1000);
+    }, MANUT_M2_CONFIG.timerInterval);
 
     activeMinigameCleanup = () => {
       clearInterval(timer);
@@ -811,34 +788,9 @@ const gameApi = (() => {
   // --- ADMINISTRAÇÃO MISSÃO 1: FLUXO DE CAIXA ---
   function runAdmM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'ADM M1: FLUXO DE CAIXA';
-    let saldo = 1000;
+    let saldo = ADM_M1_CONFIG.initialBalance;
     let idx = 0;
-    const scenarios = [
-      {
-        q: 'Um cliente pediu um site escolar. Como definir o orçamento inicial?',
-        opts: [
-          { t: 'Cobrar R$ 600 com escopo claro (+R$ 400 lucro)', delta: 400, msg: 'Ótima precificação!' },
-          { t: 'Fazer de graça sem contrato (-R$ 300 custo)', delta: -300, msg: 'Prejuízo no caixa!' },
-          { t: 'Gastar tudo em brindes antes de vender (-R$ 400)', delta: -400, msg: 'Faltou planejamento!' }
-        ]
-      },
-      {
-        q: 'O laboratório precisa de licenças de software. Qual a melhor gestão?',
-        opts: [
-          { t: 'Comprar 20 licenças caras sem usar (-R$ 500)', delta: -500, msg: 'Desperdício de verba!' },
-          { t: 'Usar ferramentas Open Source confiáveis (+R$ 200 economia)', delta: 200, msg: 'Decisão inteligente e sustentável!' },
-          { t: 'Ignorar o orçamento (-R$ 250)', delta: -250, msg: 'Furo no fluxo de caixa!' }
-        ]
-      },
-      {
-        q: 'Sobrou caixa no projeto de TI. O que fazer para crescer?',
-        opts: [
-          { t: 'Criar reserva de emergência e investir em marketing (+R$ 300)', delta: 300, msg: 'Gestão exemplar!' },
-          { t: 'Gastar tudo em festa sem controle (-R$ 600)', delta: -600, msg: 'O caixa zerou!' },
-          { t: 'Deixar contas atrasarem com multa (-R$ 350)', delta: -350, msg: 'Juros corroeram o lucro!' }
-        ]
-      }
-    ];
+    const scenarios = ADM_M1_SCENARIOS;
 
     function render() {
       document.getElementById('mgStatus').textContent = `💰 R$ ${saldo} | Cenário ${idx + 1}/3`;
@@ -859,13 +811,13 @@ const gameApi = (() => {
           idx++;
           setTimeout(() => {
             if (idx >= scenarios.length) {
-              if (saldo >= 1200) completeMission('adm', 1);
+              if (saldo >= ADM_M1_CONFIG.minimumFinalBalance) completeMission('adm', 1);
               else {
                 feedback.textContent = `Saldo final R$ ${saldo} ficou abaixo de R$ 1.200! Vamos replanejar.`;
-                setTimeout(() => runAdmM1(body, feedback), 1300);
+                setTimeout(() => runAdmM1(body, feedback), ADM_M1_CONFIG.retryDelay);
               }
             } else render();
-          }, 700);
+          }, ADM_M1_CONFIG.choiceDelay);
         };
         opts.appendChild(b);
       });
@@ -876,19 +828,12 @@ const gameApi = (() => {
   // --- ADMINISTRAÇÃO MISSÃO 2: QUADRO KANBAN ---
   function runAdmM2(body, feedback) {
     document.getElementById('mgTitle').textContent = 'ADM M2: QUADRO KANBAN';
-    const tasks = [
-      { t: '🔥 Servidor caiu na hora da apresentação!', col: 'urgente' },
-      { t: '📅 Definir metas do próximo semestre', col: 'planejar' },
-      { t: '✅ Relatório de notas já assinado e entregue', col: 'concluido' },
-      { t: '🚨 Corrigir bug de login antes da prova', col: 'urgente' },
-      { t: '🗺️ Pesquisar novas tecnologias para o curso', col: 'planejar' },
-      { t: '🏁 Backup semanal finalizado com sucesso', col: 'concluido' }
-    ];
+    const tasks = ADM_M2_TASKS;
     let idx = 0;
     let hits = 0;
 
     function render() {
-      document.getElementById('mgStatus').textContent = `Acertos ${hits}/5 | Card ${idx + 1}/6`;
+      document.getElementById('mgStatus').textContent = `Acertos ${hits}/${ADM_M2_CONFIG.requiredHits} | Card ${idx + 1}/${tasks.length}`;
       const card = tasks[idx];
       body.innerHTML = `
         <div class="mg-instruction">Classifique a tarefa na coluna correta do Kanban:</div>
@@ -912,13 +857,13 @@ const gameApi = (() => {
           idx++;
           setTimeout(() => {
             if (idx >= tasks.length) {
-              if (hits >= 5) completeMission('adm', 2);
+              if (hits >= ADM_M2_CONFIG.requiredHits) completeMission('adm', 2);
               else {
-                feedback.textContent = `Você acertou ${hits}/6 (precisa de 5). Reorganizando quadro...`;
-                setTimeout(() => runAdmM2(body, feedback), 1200);
+                feedback.textContent = `Você acertou ${hits}/${tasks.length} (precisa de ${ADM_M2_CONFIG.requiredHits}). Reorganizando quadro...`;
+                setTimeout(() => runAdmM2(body, feedback), MINIGAME_DELAYS.admM2Retry);
               }
             } else render();
-          }, 550);
+          }, MINIGAME_DELAYS.admM2Choice);
         };
       });
     }
@@ -928,13 +873,8 @@ const gameApi = (() => {
   // --- REDES MISSÃO 1: PADRÃO DE CABOS RJ45 ---
   function runRedesM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'REDES M1: CRIMPAGEM DE CABOS';
-    const order = [
-      { id: 'verde', label: '🟢 Par Verde (Pino 1)', color: '#22c55e' },
-      { id: 'laranja', label: '🟠 Par Laranja (Pino 2)', color: '#f97316' },
-      { id: 'azul', label: '🔵 Par Azul (Pino 3)', color: '#3b82f6' },
-      { id: 'marrom', label: '🟤 Par Marrom (Pino 4)', color: '#92400e' }
-    ];
-    const shuffled = [order[2], order[0], order[3], order[1]];
+    const order = REDES_M1_ORDER;
+    const shuffled = REDES_M1_SHUFFLE_ORDER.map(orderIdx => order[orderIdx]);
     let step = 0;
 
     function render() {
@@ -960,7 +900,7 @@ const gameApi = (() => {
             Sound.select();
             step++;
             feedback.textContent = '✓ Sinal de rede subindo!';
-            if (step === order.length) setTimeout(() => completeMission('redes', 1), 500);
+            if (step === order.length) setTimeout(() => completeMission('redes', 1), MINIGAME_DELAYS.redesM1Complete);
             else render();
           } else {
             Sound.error();
@@ -978,7 +918,7 @@ const gameApi = (() => {
     document.getElementById('mgTitle').textContent = 'REDES M2: FIREWALL EM AÇÃO';
     let blocked = 0;
     let leaks = 0;
-    const goal = 6;
+    const goal = REDES_M2_CONFIG.goal;
     const packets = [];
 
     body.innerHTML = `
@@ -995,15 +935,21 @@ const gameApi = (() => {
     updateStatus();
 
     function spawnPacket() {
-      const isVirus = Math.random() < 0.62;
+      const isVirus = Math.random() < REDES_M2_CONFIG.virusProbability;
       const el = document.createElement('div');
       el.className = 'packet-item ' + (isVirus ? 'packet-virus' : 'packet-safe');
       el.textContent = isVirus ? '☠️ MALWARE' : '🔒 HTTP OK';
-      const y = 12 + Math.random() * 125;
+      const y = REDES_M2_CONFIG.minimumY + Math.random() * REDES_M2_CONFIG.yRange;
       el.style.top = y + 'px';
-      el.style.left = '-10px';
+      el.style.left = REDES_M2_CONFIG.initialX + 'px';
 
-      const pkt = { el, x: -10, speed: 1.8 + Math.random() * 1.4, isVirus, alive: true };
+      const pkt = {
+        el,
+        x: REDES_M2_CONFIG.initialX,
+        speed: REDES_M2_CONFIG.baseSpeed + Math.random() * REDES_M2_CONFIG.speedRange,
+        isVirus,
+        alive: true
+      };
       el.onclick = () => {
         if (!pkt.alive) return;
         pkt.alive = false;
@@ -1026,9 +972,9 @@ const gameApi = (() => {
       packets.push(pkt);
     }
 
-    const spawner = setInterval(spawnPacket, 950);
+    const spawner = setInterval(spawnPacket, REDES_M2_CONFIG.spawnInterval);
     const mover = setInterval(() => {
-      const maxW = arena.clientWidth - 36;
+      const maxW = arena.clientWidth - REDES_M2_CONFIG.serverInset;
       packets.forEach(p => {
         if (!p.alive) return;
         p.x += p.speed;
@@ -1041,15 +987,15 @@ const gameApi = (() => {
             leaks++;
             feedback.textContent = '🚨 Um vírus invadiu o servidor!';
             updateStatus();
-            if (leaks >= 3) {
+            if (leaks >= REDES_M2_CONFIG.maxLeaks) {
               cleanup();
               feedback.textContent = 'Muitos vírus passaram! Reiniciando Firewall...';
-              setTimeout(() => runRedesM2(body, feedback), 1100);
+              setTimeout(() => runRedesM2(body, feedback), REDES_M2_CONFIG.retryDelay);
             }
           }
         }
       });
-    }, 30);
+    }, REDES_M2_CONFIG.moveInterval);
 
     function cleanup() {
       clearInterval(spawner);
