@@ -1,5 +1,5 @@
 import { COLS, ROWS, TILE } from '../constants/game';
-import type { Direction } from '../types/game';
+import type { Direction, ProgressState } from '../types/game';
 import { drawPixelChar } from './CharacterRenderer';
 
 interface MapRenderEntity {
@@ -9,7 +9,7 @@ interface MapRenderEntity {
   area?: string;
   char?: string;
   char2?: string;
-  mNum?: 1 | 2;
+  mNum?: number;
 }
 
 interface MapRenderLabel {
@@ -40,18 +40,24 @@ interface MapRenderProgress {
   m1: boolean;
   m2: boolean;
   boss: boolean;
-  [key: string]: boolean;
 }
 
 interface MapRenderInput {
   map: MapRenderMap;
   player: MapRenderPlayer;
   cast: { heroKey: string; guideKey: string; guideUpper: string };
-  progress: Record<string, MapRenderProgress>;
+  progress: ProgressState;
   contractSigned: boolean;
   hasBurrito: boolean;
   animTick: number;
   countBadges: () => number;
+}
+
+function getCourseAreaProgress(progress: ProgressState, area?: string): MapRenderProgress | undefined {
+  if (area === 'dev' || area === 'manut' || area === 'adm' || area === 'redes') {
+    return progress[area];
+  }
+  return undefined;
 }
 
 export class MapRenderer {
@@ -1334,7 +1340,7 @@ export class MapRenderer {
           draw: () => {
             drawPixelChar(this.ctx, ex - 10, ey, 28, ent.char ?? 'npc', 'down', 0);
             drawPixelChar(this.ctx, ex + 12, ey, 28, ent.char2 ?? 'npc', 'down', 0);
-            const prog = progress[ent.area ?? ''];
+            const prog = getCourseAreaProgress(progress, ent.area);
             if (!prog) return;
             const tag = prog.boss ? '★ VENCIDOS' : (prog.m1 && prog.m2) ? '⚔️ DESAFIAR!' : '🔒 FAÇA 2 MISSÕES';
             this.drawFloatingTag(ex + 16, ey - 6, tag, prog.boss ? '#16a34a' : (prog.m1 && prog.m2) ? '#dc2626' : '#475569');
@@ -1350,7 +1356,12 @@ export class MapRenderer {
               const allDone = countBadges() === 4 && !contractSigned;
               this.drawFloatingTag(ex + 16, ey - 4, allDone ? '★ CONTRATO!' : cast.guideUpper, allDone ? '#ca8a04' : '#2563eb');
             } else if (ent.type === 'mission') {
-              const done = progress[ent.area ?? '']?.['m' + ent.mNum] ?? false;
+              const areaProgress = getCourseAreaProgress(progress, ent.area);
+              const done = ent.mNum === 1
+                ? areaProgress?.m1 ?? false
+                : ent.mNum === 2
+                  ? areaProgress?.m2 ?? false
+                  : false;
               this.drawFloatingTag(ex + 16, ey - 4, done ? `✓ M${ent.mNum}` : `! MISSÃO ${ent.mNum}`, done ? '#15803d' : '#2563eb');
             } else if (ent.type === 'david') {
               this.drawFloatingTag(ex + 16, ey - 4, hasBurrito ? '🌯 DAVID' : '🌯 BURRITO GRÁTIS!', '#ea580c');

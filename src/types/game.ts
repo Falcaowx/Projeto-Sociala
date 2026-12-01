@@ -12,6 +12,7 @@ export type GameMode =
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 export type AreaKey = 'courtyard' | 'dev' | 'manut' | 'adm' | 'redes';
+export type CourseAreaKey = Exclude<AreaKey, 'courtyard'>;
 
 export interface AreaProgress {
   m1: boolean;
@@ -36,6 +37,20 @@ export interface PlayerState {
   stepTimer: number;
   hp: number;
   maxHp: number;
+}
+
+export interface GameState {
+  mode: GameMode;
+  playerChar: 'lucas' | 'helena';
+  currentMap: string;
+  introSeen: boolean;
+  schoolIntroSeen: boolean;
+  showered: boolean;
+  hasBurrito: boolean;
+  burritoActive: boolean;
+  contractSigned: boolean;
+  player: PlayerState;
+  progress: ProgressState;
 }
 
 export interface KeysState {

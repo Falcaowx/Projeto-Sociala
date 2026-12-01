@@ -25,6 +25,14 @@ export class DialogueSystem {
 
   constructor(private readonly dependencies: DialogueSystemDependencies) {}
 
+  public destroy(): void {
+    if (this.typingTimer) clearInterval(this.typingTimer);
+    this.typingTimer = null;
+    this.queue = [];
+    this.current = null;
+    this.onComplete = null;
+  }
+
   public start(
     lines: DialogueLine[],
     onComplete: (() => void) | null = null,
