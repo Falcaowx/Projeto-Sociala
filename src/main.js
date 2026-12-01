@@ -2,6 +2,31 @@ import { Sound } from './systems/Sound';
 import { DialogueSystem } from './systems/DialogueSystem';
 import { SaveSystem } from './systems/SaveSystem';
 import { InputSystem } from './systems/InputSystem';
+import {
+  getMorningIntroDialogue,
+  getShowerTakenDialogue,
+  getShowerPromptDialogue,
+  getSchoolIntroDialogue,
+  getContinueGameDialogue,
+  GTA_DIALOGUE,
+  MICAEL_DIALOGUE,
+  getDavidDialogue,
+  getBurritoDialogue,
+  getCafeteriaDialogue,
+  getSofaDialogue,
+  getDoomPcDialogue,
+  getGuidePhoneDialogue,
+  getGuideContractDialogue,
+  getGuideSignedDialogue,
+  getGuideStatusDialogue,
+  MISSION_ALREADY_DONE_DIALOGUE,
+  getMissionIntroDialogue,
+  getMissionCompleteDialogue,
+  getBossPreMissionDialogue,
+  getBossDefeatedDialogue,
+  getBattleVictoryDialogue,
+  getBattleDefeatDialogue
+} from './data/dialogues';
 
 const gameApi = (() => {
   'use strict';
@@ -879,10 +904,9 @@ const gameApi = (() => {
   }
 
   function consumeBurrito() {
+    const cast = getCast();
     if (state.burritoActive) {
-      Dialogue.start([
-        { speaker: 'SUPER BURRITO CALIFORNIANO', char: getCast().heroKey, text: 'O poder do Super Burrito Californiano do Arriba Sr Carlos já está ativo! Sua velocidade está em 1,1x ilimitada!' }
-      ]);
+      Dialogue.start(getBurritoDialogue(true, cast));
       return;
     }
     if (!state.hasBurrito) return;
@@ -891,9 +915,7 @@ const gameApi = (() => {
     state.player.hp = state.player.maxHp;
     syncCharacterUI();
     Storage.save();
-    Dialogue.start([
-      { speaker: getCast().heroUpper, char: getCast().heroKey, text: 'Nham! Esse Super Burrito Californiano do David é bom demais! Sinto minha velocidade aumentar em 1,1x permanentemente!' }
-    ]);
+    Dialogue.start(getBurritoDialogue(false, cast));
   }
 
   /* ==========================================================================
@@ -976,13 +998,7 @@ const gameApi = (() => {
   function talkToGuide() {
     const cast = getCast();
     if (state.currentMap === 'house' || state.currentMap === 'street' || state.currentMap === 'restaurant') {
-      Dialogue.start([
-        {
-          speaker: cast.guideUpper,
-          char: cast.guideKey,
-          text: `Ligação rápida pelo celular: "Oi, ${cast.heroName}! Estou te esperando no Pátio Central da EEEP Jaime Alencar de Oliveira. Siga pela rua até o portão da escola!"`
-        }
-      ]);
+      Dialogue.start(getGuidePhoneDialogue(cast));
       return;
     }
 
@@ -990,13 +1006,7 @@ const gameApi = (() => {
 
     if (earned === 4 && !state.contractSigned) {
       Sound.fanfare();
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.heroName}!! Você conseguiu! Conquistou as 4 Insígnias da EEEP Jaime Alencar de Oliveira!` },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: `${cast.guideName}, quero muito te agradecer! Sem a sua orientação e suas dicas em cada área, eu não teria conseguido vencer todos os chefes.` },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: 'Vim conhecer a escola hoje, e agora tenho certeza absoluta de que quero fazer Desenvolvimento de Sistemas aqui!' },
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Que alegria ver você mandar tão bem, ${cast.heroName}! Falcão, Alysson, Igor, Leôncio, Maryanne, Wendila, Dudu e Alisson já aprovaram sua entrada.` },
-        { speaker: cast.guideUpper, char: cast.guideKey, text: 'Aqui está o Contrato Oficial de Matrícula do curso. Basta assinar para oficializar seu lugar na Jaime Alencar!' }
-      ], () => {
+      Dialogue.start(getGuideContractDialogue(cast), () => {
         openContractScreen();
       });
       return;
@@ -1006,20 +1016,14 @@ const gameApi = (() => {
     state.player.hp = state.player.maxHp;
 
     if (state.contractSigned) {
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.welcomeWord} oficialmente ao curso de Desenvolvimento de Sistemas, ${cast.heroName}! Sua energia está 100% restaurada.` }
-      ]);
+      Dialogue.start(getGuideSignedDialogue(cast));
       return;
     }
 
     const pending = ['dev', 'manut', 'adm', 'redes'].filter(k => !state.progress[k].boss);
     const names = pending.map(k => AREA_INFO[k].name.replace('LAB. ', '').replace('OFICINA DE ', '').replace('SALA DE ', '').replace('CENTRAL DE ', ''));
 
-    Dialogue.start([
-      { speaker: cast.guideUpper, char: cast.guideKey, text: `Oi, ${cast.heroName}! Restaurei seu HP para 100% (tipo um Centro Pokémon!).` },
-      { speaker: cast.guideUpper, char: cast.guideKey, text: `Você já tem ${earned}/4 Insígnias. Ainda faltam: ${names.join(', ')}.` },
-      { speaker: cast.guideUpper, char: cast.guideKey, text: 'No corredor do térreo ficam Manutenção e Administração; subindo a escada para o 2º andar ficam Desenvolvimento e Redes!' }
-    ]);
+    Dialogue.start(getGuideStatusDialogue(cast, earned, names));
   }
 
   /* ==========================================================================
@@ -1044,128 +1048,8 @@ const gameApi = (() => {
     closeMinigame();
     Storage.save();
     const bothDone = state.progress[area].m1 && state.progress[area].m2;
-    Dialogue.start([
-      {
-        speaker: cast.guideUpper,
-        char: cast.guideKey,
-        text: bothDone
-          ? `Mandou muito bem, ${cast.heroName}! Você concluiu as 2 missões de ${AREA_INFO[area].name}! Agora os Chefes ${AREA_INFO[area].bosses} estão prontos para a batalha no fundo da sala!`
-          : `Missão ${mNum} concluída com sucesso, ${cast.heroName}! Agora faça a outra missão desta sala para desafiar os Chefes!`
-      }
-    ]);
+    Dialogue.start(getMissionCompleteDialogue(AREA_INFO[area].name, AREA_INFO[area].bosses, mNum, bothDone, cast));
     updateHUD();
-  }
-
-  function getMissionIntroDialogue(area, mNum) {
-    const cast = getCast();
-    const isHelena = cast.heroKey === 'helena';
-    const table = {
-      dev: {
-        1: [
-          {
-            speaker: 'MONITOR DE CÓDIGO',
-            char: 'npc',
-            text: `E aí, ${cast.heroName}! Nosso script em JavaScript quebrou e está dando tela vermelha de erro no console!`
-          },
-          {
-            speaker: 'MONITOR DE CÓDIGO',
-            char: 'npc',
-            text: 'Preciso da sua atenção: analise as 3 instruções com defeito e aponte a correção certa para o código compilar!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE ALGORITMOS',
-            char: 'npc',
-            text: `${isHelena ? 'Bem-vinda' : 'Bem-vindo'} ao Terminal de Lógica, ${cast.heroName}! Um bom desenvolvedor pensa na sequência antes de sair digitando.`
-          },
-          {
-            speaker: 'MONITORA DE ALGORITMOS',
-            char: 'npc',
-            text: 'Coloque as 5 etapas do algoritmo na ordem correta para calcular a média e emitir o resultado da aprovação!'
-          }
-        ]
-      },
-      manut: {
-        1: [
-          {
-            speaker: 'MONITOR DA BANCADA',
-            char: 'npc',
-            text: `Cuidado onde pisa, ${cast.heroName}! Tem parafuso, cabo e componente espalhado por toda a bancada.`
-          },
-          {
-            speaker: 'MONITOR DA BANCADA',
-            char: 'npc',
-            text: 'O Leôncio pediu para montar este PC: clique no Componente à esquerda e depois no Slot correspondente na Placa-Mãe!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA TÉRMICA',
-            char: 'npc',
-            text: 'Alerta vermelho! Esse processador está fervendo a 95°C porque a poeira entupiu as aletas do cooler!'
-          },
-          {
-            speaker: 'MONITORA TÉRMICA',
-            char: 'npc',
-            text: 'Clique rápido nos focos de poeira e calor antes que o tempo esgote para baixar a temperatura abaixo de 45°C!'
-          }
-        ]
-      },
-      adm: {
-        1: [
-          {
-            speaker: 'MONITOR FINANCEIRO',
-            char: 'npc',
-            text: `Planilhas a postos, ${cast.heroName}! A Maryanne não admite furos nas contas nem decisões sem planejamento financeiro.`
-          },
-          {
-            speaker: 'MONITOR FINANCEIRO',
-            char: 'npc',
-            text: 'Analise cada cenário de receita e despesa e mantenha nosso saldo final de caixa acima de R$ 1.200!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE GESTÃO',
-            char: 'npc',
-            text: 'O caos corporativo ameaça a sala! Demandas e tarefas estão chegando de todos os lados sem prioridade.'
-          },
-          {
-            speaker: 'MONITORA DE GESTÃO',
-            char: 'npc',
-            text: 'Classifique cada tarefa com agilidade na coluna certa do Kanban: Urgente (fazer agora), Planejar (backlog) ou Concluído!'
-          }
-        ]
-      },
-      redes: {
-        1: [
-          {
-            speaker: 'MONITOR DE REDES',
-            char: 'npc',
-            text: `Fala, ${cast.heroName}! Sem cabeamento estruturado e conector bem feito, não existe internet no campus!`
-          },
-          {
-            speaker: 'MONITOR DE REDES',
-            char: 'npc',
-            text: 'Conecte os 4 pares de fios na ordem correta da norma técnica: Verde, Laranja, Azul e Marrom!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE FIREWALL',
-            char: 'npc',
-            text: 'Atenção imediata! Nosso gateway está sob bombardeio de pacotes maliciosos tentando invadir o servidor da escola!'
-          },
-          {
-            speaker: 'MONITORA DE FIREWALL',
-            char: 'npc',
-            text: 'Clique com precisão nos pacotes vermelhos (Malware) para bloqueá-los, mas deixe o tráfego verde (HTTP seguro) passar!'
-          }
-        ]
-      }
-    };
-    return table[area][mNum];
   }
 
   function openMinigameScreen(area, mNum) {
@@ -1189,13 +1073,12 @@ const gameApi = (() => {
 
   function startMinigame(area, mNum) {
     if (state.progress[area]['m' + mNum]) {
-      Dialogue.start([
-        { speaker: 'MONITOR', char: 'npc', text: 'Você já completou esta missão com perfeição! Pode avançar para o próximo desafio.' }
-      ]);
+      Dialogue.start(MISSION_ALREADY_DONE_DIALOGUE);
       return;
     }
 
-    const intro = getMissionIntroDialogue(area, mNum);
+    const cast = getCast();
+    const intro = getMissionIntroDialogue(area, mNum, cast);
     Dialogue.start(intro, () => {
       openMinigameScreen(area, mNum);
     }, { endMode: 'minigame' });
@@ -1846,82 +1729,6 @@ const gameApi = (() => {
     return table[area];
   }
 
-  function getBossPreMissionDialogue(area) {
-    const cast = getCast();
-    const table = {
-      dev: [
-        {
-          speaker: 'FALCÃO',
-          char: 'falcao',
-          text: 'Alysson, quem subiu commit direto na branch principal numa sexta-feira às 18h sem rodar os testes?!'
-        },
-        {
-          speaker: 'ALYSSON',
-          char: 'alysson',
-          text: `Não olha pra mim, na minha máquina funcionava! Opa... e aí, ${cast.heroName}! Veio pro desafio de Dev?`
-        },
-        {
-          speaker: 'FALCÃO',
-          char: 'falcao',
-          text: 'Antes de enfrentar os chefes da programação, vá até os monitores caçar os 3 bugs e montar a sequência lógica do algoritmo!'
-        }
-      ],
-      manut: [
-        {
-          speaker: 'LEÔNCIO',
-          char: 'leoncio',
-          text: 'CARALHO, DALISON! ONDE TU ENFIOU A PORRA DA PASTA TÉRMICA?! Eu precisava dessa pasta pra ontem, o processador vai torrar!!'
-        },
-        {
-          speaker: 'IGOR',
-          char: 'igor',
-          text: `Calma, Leôncio, respira fundo... Olha ali, a visitante ${cast.heroName} acabou de entrar na Oficina.`
-        },
-        {
-          speaker: 'LEÔNCIO',
-          char: 'leoncio',
-          text: 'Argh... foi mal pelo estresse! Mas se você quer a Insígnia do Hardware, primeiro monte o PC e faça a limpeza térmica com os monitores da bancada!'
-        }
-      ],
-      adm: [
-        {
-          speaker: 'MARYANNE',
-          char: 'maryanne',
-          text: 'Olha só a harmonia dessas células perfeitamente alinhadas! São quadrados com propósito, Wendila! Pura arte administrativa!'
-        },
-        {
-          speaker: 'WENDILA',
-          char: 'wendila',
-          text: `Maryanne, controla a empolgação com o Excel! A nova aluna ${cast.heroName} está nos observando.`
-        },
-        {
-          speaker: 'MARYANNE',
-          char: 'maryanne',
-          text: 'Uma futura administradora! Adorei! Mas antes de desafiar nosso orçamento, mostre que domina o Fluxo de Caixa e o Kanban com nossos monitores!'
-        }
-      ],
-      redes: [
-        {
-          speaker: 'ALISSON',
-          char: 'alisson',
-          text: 'Dudu, a latência do gateway explodiu pra 400ms! Certeza que alguém conectou um cabo em loop no switch do rack!'
-        },
-        {
-          speaker: 'DUDU',
-          char: 'dudu',
-          text: `Loop nada, é broadcast storm! Mas espera aí... olá, ${cast.heroName}! Chegou bem na hora do tráfego pesado.`
-        },
-        {
-          speaker: 'DUDU & ALISSON',
-          char: 'dudu',
-          char2: 'alisson',
-          text: 'Quer disputar a Insígnia da Conexão? Primeiro ajude nossa equipe a crimpar os cabos no padrão e blindar o servidor Firewall!'
-        }
-      ]
-    };
-    return table[area];
-  }
-
   function transitionToBattle(area) {
     const fade = document.getElementById('fadeOverlay');
     Sound.select();
@@ -2391,17 +2198,7 @@ const gameApi = (() => {
       updateHUD();
 
       const earned = countBadges();
-      const lines = [
-        { speaker: data.name, char: data.char1, char2: data.char2, text: data.winText },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: `Consegui a ${AREA_INFO[area].badge}! (${earned}/4 Insígnias)` }
-      ];
-      if (earned === 4) {
-        lines.push({
-          speaker: cast.guideUpper,
-          char: cast.guideKey,
-          text: `${cast.heroName}, você conquistou TODAS as 4 Insígnias! Volte ao Pátio Central e venha falar comigo para assinar o seu contrato!`
-        });
-      }
+      const lines = getBattleVictoryDialogue(data, AREA_INFO[area].badge, earned, cast);
 
       const fade = document.getElementById('fadeOverlay');
       if (fade) {
@@ -2425,9 +2222,7 @@ const gameApi = (() => {
       if (Sound.enabled) Sound.setBgm('explore');
       state.player.hp = state.player.maxHp;
 
-      const lines = [
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Quase lá, ${cast.heroName}! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!` }
-      ];
+      const lines = getBattleDefeatDialogue(cast);
 
       const fade = document.getElementById('fadeOverlay');
       if (fade) {
@@ -2554,12 +2349,7 @@ const gameApi = (() => {
           state.schoolIntroSeen = true;
           const cast = getCast();
           Storage.save();
-          Dialogue.start([
-            { speaker: cast.guideUpper, char: cast.guideKey, text: `Olá, ${cast.heroFullName}! Seja muito ${cast.welcomeWord.toLowerCase()} à EEEP Jaime Alencar de Oliveira!` },
-            { speaker: cast.heroUpper, char: cast.heroKey, text: `Oi, ${cast.guideName}! Acabei de chegar pela rua para conhecer o curso de Desenvolvimento de Sistemas.` },
-            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Eu vou ser seu guia pelo campus! Temos 4 áreas incríveis: Desenvolvimento, Manutenção, Administração e Redes.' },
-            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Em cada sala, conclua as 2 missões práticas e derrote a dupla de Chefes para ganhar as 4 Insígnias. Fale comigo aqui no pátio sempre que precisar!' }
-          ]);
+          Dialogue.start(getSchoolIntroDialogue(cast));
         }
       }, 150);
     }, 200);
@@ -2672,45 +2462,16 @@ const gameApi = (() => {
       state.player.hp = state.player.maxHp;
       updateHUD();
       Storage.save();
-      Dialogue.start([
-        { speaker: 'CHUVEIRO', char: cast.heroKey, text: 'Splashhh! Banho tomado e energia 100% renovada! Agora você já está pronto para sair pela porta e ir para a EEEP!' }
-      ]);
+      Dialogue.start(getShowerTakenDialogue(cast));
     } else if (target.type === 'poster') {
       Dialogue.start([
         { speaker: target.title, char: cast.heroKey, text: target.text }
       ]);
     } else if (target.type === 'gta') {
-      Dialogue.start([
-        {
-          speaker: 'MICHAEL DE SANTA',
-          char: 'michael',
-          text: 'Inacreditável... Mais de dez anos carregando Los Santos nas costas, e agora a Rockstar troca a gente por esse casal novo, Lucia e Jason, lá em Vice City!'
-        },
-        {
-          speaker: 'FRANKLIN CLINTON',
-          char: 'franklin',
-          text: 'Ah, qual é, Mike! A gente já fez nossa grana e viveu o topo. Deixa o Jason e a Lucia correrem atrás do corre deles agora — pelo menos ninguém mais liga pedindo favor toda hora!'
-        },
-        {
-          speaker: 'TREVOR PHILIPS',
-          char: 'trevor',
-          text: 'LUCIA E JASON?! EU VOU INVADIR VICE CITY DE HELICÓPTERO E MOSTRAR QUEM É O VERDADEIRO PROTAGONISTA DESSA FRANQUIA!!'
-        }
-      ]);
+      Dialogue.start(GTA_DIALOGUE);
     } else if (target.type === 'micael') {
       Sound.select();
-      Dialogue.start([
-        {
-          speaker: 'MICAEL JAQUISON',
-          char: 'micael',
-          text: 'Hee-hee! Olá jovem! Eu sou o Micael Jaquison... Meu maior sonho sempre foi subir nos palcos do mundo inteiro e me tornar o Rei do Pop!'
-        },
-        {
-          speaker: 'MICAEL JAQUISON',
-          char: 'micael',
-          text: 'Enquanto treino meu Moonwalk aqui na calçada, te desejo boa sorte lá na escola! Shamone!'
-        }
-      ]);
+      Dialogue.start(MICAEL_DIALOGUE);
     } else if (target.type === 'david') {
       if (!state.hasBurrito) {
         Sound.success();
@@ -2718,46 +2479,17 @@ const gameApi = (() => {
         syncCharacterUI();
         updateHUD();
         Storage.save();
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: `¡Hola, ${cast.heroName}! Bem-vindo ao Arriba Sr Carlos! Eu sou o David.`
-          },
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'Toma aqui por conta da casa o nosso lendário SUPER BURRITO CALIFORNIANO! Você pode comer quando quiser pelo botão [🌯 COMER] lá em cima — ele te dá 1,1x de velocidade por tempo ilimitado!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('first', cast));
       } else if (!state.burritoActive) {
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'O Super Burrito Californiano já está com você! Clique no botão [🌯 COMER] no topo da tela para ativar seus 1,1x de velocidade ilimitados!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('hasBurrito', cast));
       } else {
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'Dá pra ver que o Super Burrito Californiano já bateu! Você está voando baixo com 1,1x de velocidade!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('active', cast));
       }
     } else if (target.type === 'cafeteria_staff') {
       Sound.heal();
       state.player.hp = state.player.maxHp;
       updateHUD();
-      Dialogue.start([
-        {
-          speaker: target.name,
-          char: 'npc',
-          text: `Bom apetite, ${cast.heroName}! Servi um prato reforçado do refeitório da EEEP. Sua energia foi 100% restaurada!`
-        }
-      ]);
+      Dialogue.start(getCafeteriaDialogue(target.name, cast));
     } else if (target.type === 'student') {
       Dialogue.start([
         { speaker: target.name, char: target.char || 'npc', text: target.text }
@@ -2767,30 +2499,19 @@ const gameApi = (() => {
     } else if (target.type === 'sofa') {
       const isDamaged = state.player.hp < 100;
       if (isDamaged) {
-        Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Você se acomoda no macio e elegante sofá de couro vermelho da Administração. O descanso revitalizou suas forças!' },
-          { speaker: 'SISTEMA', char: cast.heroKey, text: '✨ Seu HP foi totalmente recuperado (100 HP)!' }
-        ], () => {
+        Dialogue.start(getSofaDialogue(true, cast), () => {
           Sound.heal();
           state.player.hp = 100;
           updateHUD();
         });
       } else {
-        Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Um clássico e aconchegante sofá de couro vermelho com manta listrada e capitonê. Um lugar perfeito para reuniões e descanso na Gestão!' }
-        ]);
+        Dialogue.start(getSofaDialogue(false, cast));
       }
     } else if (target.type === 'sign' || target.type === 'swing') {
       Dialogue.start([{ speaker: target.title || 'PLACA DA ESCOLA', char: cast.heroKey, text: target.text }]);
     } else if (target.type === 'doom_pc') {
       const cast = getCast();
-      Dialogue.start([
-        {
-          speaker: 'PC RETRÔ DO LABORATÓRIO',
-          char: cast.heroKey,
-          text: 'Alguém deixou um terminal MS-DOS aberto rodando DOOM.EXE (1993) nesse computador!'
-        }
-      ], () => {
+      Dialogue.start(getDoomPcDialogue(cast), () => {
         DoomGame.start();
       });
     } else if (target.type === 'mission') {
@@ -2799,11 +2520,9 @@ const gameApi = (() => {
       const prog = state.progress[target.area];
       const bData = getBossData(target.area);
       if (prog.boss) {
-        Dialogue.start([
-          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Você já venceu nosso desafio e conquistou nossa Insígnia! Parabéns, ${cast.heroName}!` }
-        ]);
+        Dialogue.start(getBossDefeatedDialogue(bData.name, cast.heroName));
       } else if (!prog.m1 || !prog.m2) {
-        Dialogue.start(getBossPreMissionDialogue(target.area));
+        Dialogue.start(getBossPreMissionDialogue(target.area, cast));
       } else {
         Dialogue.start(bData.intro, () => {
           transitionToBattle(target.area);
@@ -4574,13 +4293,7 @@ const gameApi = (() => {
               showerPromptCooldown = 60;
               Sound.error();
               Input.keys.down = false;
-              Dialogue.start([
-                {
-                  speaker: getCast().heroUpper,
-                  char: getCast().heroKey,
-                  text: 'Opa! Melhor eu ir no banheiro à direita tomar um banho antes de sair de casa!'
-                }
-              ]);
+              Dialogue.start(getShowerPromptDialogue(getCast()));
             }
             break;
           }
@@ -4639,18 +4352,7 @@ const gameApi = (() => {
       const cast = getCast();
       Storage.save();
       Sound.rooster();
-      Dialogue.start([
-        {
-          speaker: '🌅 AMANHECER — CÓ-CO-RO-CÓÓÓ!',
-          char: cast.heroKey,
-          text: 'Os galos estão cantando lá fora! Um novo dia começou no seu quarto.'
-        },
-        {
-          speaker: cast.heroUpper,
-          char: cast.heroKey,
-          text: `Bocejo... Hoje é dia de visitar a EEEP Jaime Alencar de Oliveira! Primeiro vou passar no banheiro ali à direita para tomar um banho (aperte A perto do chuveiro).`
-        }
-      ]);
+      Dialogue.start(getMorningIntroDialogue(cast));
     }
   }
 
@@ -4756,9 +4458,7 @@ const gameApi = (() => {
       state.mode = 'explore';
       updateHUD();
       if (Sound.enabled) Sound.setBgm('explore');
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Jogo carregado com sucesso! ${cast.welcomeWord} de volta, ${cast.heroName}.` }
-      ]);
+      Dialogue.start(getContinueGameDialogue(cast));
     }
   };
 
