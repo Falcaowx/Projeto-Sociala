@@ -120,7 +120,15 @@ function DoomOverlay() {
 
 export default function App() {
   useEffect(() => {
-    void import('./main.js');
+    let cancelled = false;
+    let cleanup = (): void => {};
+    void import('./main').then(({ startGame }) => {
+      if (!cancelled) cleanup = startGame();
+    });
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
   }, []);
 
   return (
