@@ -111,10 +111,6 @@ export const MAPS = {
       { x: 11, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
     ],
     entities: [
-      { id: 'gta_michael', type: 'gta', who: 'michael', x: 1, y: 5, char: 'michael' },
-      { id: 'gta_franklin', type: 'gta', who: 'franklin', x: 2, y: 5, char: 'franklin' },
-      { id: 'gta_trevor', type: 'gta', who: 'trevor', x: 3, y: 5, char: 'trevor' },
-      { id: 'micael_jaquison', type: 'micael', x: 8, y: 8, char: 'micael' },
       {
         id: 'school_facade_sign',
         type: 'sign',
@@ -149,7 +145,6 @@ export const MAPS = {
       { x: 7, y: 9, to: 'street', tx: 6, ty: 4, dir: 'down' }
     ],
     entities: [
-      { id: 'david_npc', type: 'david', name: 'David', x: 7, y: 2, char: 'david' },
       {
         id: 'menu_board',
         type: 'sign',
@@ -193,16 +188,6 @@ export const MAPS = {
       { x: 7, y: 9, to: 'street', tx: 11, ty: 4, dir: 'down' }
     ],
     entities: [
-      { id: 'helena', type: 'guide', name: 'Helena', x: 7, y: 3, char: 'helena' },
-      {
-        id: 'patio_student_1',
-        type: 'student',
-        name: 'ALUNA BEATRIZ',
-        x: 4,
-        y: 5,
-        char: 'npc',
-        text: 'BEATRIZ: Bem-vindo ao pátio central da EEEP! Pelo corredor lá ao fundo você chega nas salas do térreo e na escada para o 2º andar!'
-      },
       {
         id: 'patio_bench_info',
         type: 'sign',
@@ -257,15 +242,6 @@ export const MAPS = {
     ],
     entities: [
       {
-        id: 'c1_student',
-        type: 'student',
-        name: 'ALUNO PEDRO',
-        x: 5,
-        y: 4,
-        char: 'npc',
-        text: 'PEDRO: Aqui no térreo ficam a Oficina de Manutenção (esquerda) e a Sala de Administração (direita). Subindo a escada vermelha você chega nos labs de Desenvolvimento e Redes!'
-      },
-      {
         id: 'c1_lockers',
         type: 'sign',
         title: 'ARMÁRIOS & EXTINTOR',
@@ -306,15 +282,6 @@ export const MAPS = {
       { x: 8, y: 9, to: 'corridor_1f', tx: 8, ty: 1, dir: 'down' }
     ],
     entities: [
-      {
-        id: 'c2_student',
-        type: 'student',
-        name: 'ALUNA CAMILA',
-        x: 9,
-        y: 4,
-        char: 'npc',
-        text: 'CAMILA: Aqui do 2º andar dá para ver o pátio inteiro lá embaixo pelos corrimãos vermelhos! À esquerda fica o Lab de Desenvolvimento e à direita a Central de Redes.'
-      },
       {
         id: 'c2_mural1',
         type: 'sign',
@@ -359,23 +326,6 @@ export const MAPS = {
     ],
     entities: [
       {
-        id: 'merendeira_npc',
-        type: 'cafeteria_staff',
-        name: 'TIA DA MERENDA',
-        x: 4,
-        y: 2,
-        char: 'npc'
-      },
-      {
-        id: 'cafeteria_student',
-        type: 'student',
-        name: 'ALUNO RAFAEL',
-        x: 8,
-        y: 5,
-        char: 'npc',
-        text: 'RAFAEL: O refeitório da EEEP é enorme! Tem paredes de cobogó para ventilar e a merenda daqui sempre recupera as energias antes das aulas práticas.'
-      },
-      {
         id: 'bebedouro_industrial',
         type: 'sign',
         title: 'BEBEDOURO INOX',
@@ -411,15 +361,6 @@ export const MAPS = {
     ],
     entities: [
       {
-        id: 'librarian_npc',
-        type: 'student',
-        name: 'BIBLIOTECÁRIA CLARA',
-        x: 11,
-        y: 5,
-        char: 'npc',
-        text: 'CLARA: Bem-vindo à Biblioteca! Aqui temos livros de Algoritmos, Arquitetura de Computadores, Administração e Redes para ajudar nos desafios dos Chefes!'
-      },
-      {
         id: 'book_clean_code',
         type: 'sign',
         title: 'ESTANTE DE COMPUTAÇÃO',
@@ -449,10 +390,7 @@ export const MAPS = {
     labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
     portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 1, ty: 3, dir: 'right' }],
     entities: [
-      { id: 'dev_m1', type: 'mission', area: 'dev', mNum: 1, name: 'Monitor de Bugs', x: 3, y: 5, char: 'npc' },
-      { id: 'dev_m2', type: 'mission', area: 'dev', mNum: 2, name: 'Terminal Lógica', x: 11, y: 5, char: 'npc' },
       { id: 'dev_doom_pc', type: 'doom_pc', name: 'PC Retrô DOOM', x: 2, y: 1 },
-      { id: 'dev_boss', type: 'boss', area: 'dev', name: 'Falcão & Alysson', x: 7, y: 2, char: 'falcao', char2: 'alysson' }
     ]
   },
 
@@ -474,11 +412,7 @@ export const MAPS = {
     ],
     labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
     portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 1, ty: 3, dir: 'right' }],
-    entities: [
-      { id: 'manut_m1', type: 'mission', area: 'manut', mNum: 1, name: 'Bancada PC', x: 3, y: 5, char: 'npc' },
-      { id: 'manut_m2', type: 'mission', area: 'manut', mNum: 2, name: 'Estação Térmica', x: 11, y: 5, char: 'npc' },
-      { id: 'manut_boss', type: 'boss', area: 'manut', name: 'Igor & Leôncio', x: 7, y: 2, char: 'igor', char2: 'leoncio' }
-    ]
+    entities: []
   },
 
   // 11. SALA DE ADMINISTRAÇÃO (Térreo - Direita)
@@ -500,9 +434,6 @@ export const MAPS = {
     labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
     portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 13, ty: 3, dir: 'left' }],
     entities: [
-      { id: 'adm_m1', type: 'mission', area: 'adm', mNum: 1, name: 'Analista Caixa', x: 4, y: 5, char: 'npc' },
-      { id: 'adm_m2', type: 'mission', area: 'adm', mNum: 2, name: 'Quadro Kanban', x: 10, y: 5, char: 'npc' },
-      { id: 'adm_boss', type: 'boss', area: 'adm', name: 'Maryanne & Wendila', x: 7, y: 2, char: 'maryanne', char2: 'wendila' },
       { id: 'adm_sofa', type: 'sofa', name: 'Sofá da Administração', x: 2, y: 6, w: 2, h: 1 }
     ]
   },
@@ -525,10 +456,6 @@ export const MAPS = {
     ],
     labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
     portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 13, ty: 3, dir: 'left' }],
-    entities: [
-      { id: 'redes_m1', type: 'mission', area: 'redes', mNum: 1, name: 'Rack de Cabos', x: 4, y: 5, char: 'npc' },
-      { id: 'redes_m2', type: 'mission', area: 'redes', mNum: 2, name: 'Servidor Firewall', x: 10, y: 5, char: 'npc' },
-      { id: 'redes_boss', type: 'boss', area: 'redes', name: 'Dudu & Alisson', x: 7, y: 2, char: 'dudu', char2: 'alisson' }
-    ]
+    entities: []
   }
 };

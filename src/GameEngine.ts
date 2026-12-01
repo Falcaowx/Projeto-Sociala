@@ -9,16 +9,18 @@ import { ContractSystem } from './systems/ContractSystem';
 import { ExplorationSystem } from './systems/ExplorationSystem';
 import { UiController } from './systems/UiController';
 import { DoomSystem } from './systems/DoomSystem';
-import type { GameState, CastInfo, CourseAreaKey, AreaInfo, Direction } from './types/game';
+import type {
+  GameState,
+  CastInfo,
+  CourseAreaKey,
+  AreaInfo,
+  Direction
+} from './types/game';
 import {
+  getDialogueById,
   getContinueGameDialogue,
   getBurritoDialogue,
-  getGuidePhoneDialogue,
-  getGuideContractDialogue,
-  getGuideSignedDialogue,
-  getGuideStatusDialogue,
   MISSION_ALREADY_DONE_DIALOGUE,
-  getMissionIntroDialogue,
   getMissionCompleteDialogue,
   getBattleVictoryDialogue,
   getBattleDefeatDialogue
@@ -288,7 +290,7 @@ export function initializeGame(): void {
   function talkToGuide(): void {
     const cast = getCast();
     if (state.currentMap === 'house' || state.currentMap === 'street' || state.currentMap === 'restaurant') {
-      Dialogue.start(getGuidePhoneDialogue(cast));
+      Dialogue.start(getDialogueById('guide', cast, { guideStage: 'phone' }));
       return;
     }
 
@@ -296,7 +298,7 @@ export function initializeGame(): void {
 
     if (earned === 4 && !state.contractSigned) {
       Sound.fanfare();
-      Dialogue.start(getGuideContractDialogue(cast), () => {
+      Dialogue.start(getDialogueById('guide', cast, { guideStage: 'contract' }), () => {
         openContractScreen();
       });
       return;
@@ -306,7 +308,7 @@ export function initializeGame(): void {
     state.player.hp = state.player.maxHp;
 
     if (state.contractSigned) {
-      Dialogue.start(getGuideSignedDialogue(cast));
+      Dialogue.start(getDialogueById('guide', cast, { guideStage: 'signed' }));
       return;
     }
 
@@ -314,7 +316,7 @@ export function initializeGame(): void {
     const pending = areas.filter(area => !state.progress[area].boss);
     const names = pending.map(k => AREA_INFO[k].name.replace('LAB. ', '').replace('OFICINA DE ', '').replace('SALA DE ', '').replace('CENTRAL DE ', ''));
 
-    Dialogue.start(getGuideStatusDialogue(cast, earned, names));
+    Dialogue.start(getDialogueById('guide', cast, { guideStage: 'status', earned, names }));
   }
 
   /* ==========================================================================
@@ -387,14 +389,18 @@ export function initializeGame(): void {
     else if (area === 'redes' && mNum === 2) activeMinigameCleanup = runRedesM2(redesContext);
   }
 
-  function startMinigame(area: CourseAreaKey, mNum: 1 | 2): void {
+  function startMinigame(
+    area: CourseAreaKey,
+    mNum: 1 | 2,
+    dialogueId: 'mission-intro'
+  ): void {
     if (state.progress[area][mNum === 1 ? 'm1' : 'm2']) {
       Dialogue.start(MISSION_ALREADY_DONE_DIALOGUE);
       return;
     }
 
     const cast = getCast();
-    const intro = getMissionIntroDialogue(area, mNum, cast);
+    const intro = getDialogueById(dialogueId, cast, { area, missionNumber: mNum });
     Dialogue.start(intro, () => {
       openMinigameScreen(area, mNum);
     }, { endMode: 'minigame' });
@@ -476,6 +482,7 @@ export function initializeGame(): void {
 
   function renderGame(): void {
     mapRenderer.renderGame({
+      mapId: state.currentMap,
       map: MAPS_BY_NAME[state.currentMap],
       player: state.player,
       cast: getCast(),
