@@ -114,6 +114,21 @@ export interface MapData {
   entities: GameEntity[];
 }
 
+export interface CastInfo {
+  heroKey: string;
+  heroName: string;
+  heroFullName: string;
+  heroUpper: string;
+  heroRoleLabel: string;
+  studentWord: string;
+  welcomeWord: string;
+  guideKey: string;
+  guideName: string;
+  guideFullName: string;
+  guideUpper: string;
+  guidePrep: string;
+}
+
 export interface DialogueLine {
   speaker: string;
   char?: string;

@@ -2,6 +2,49 @@ import { Sound } from './systems/Sound';
 import { DialogueSystem } from './systems/DialogueSystem';
 import { SaveSystem } from './systems/SaveSystem';
 import { InputSystem } from './systems/InputSystem';
+import {
+  getMorningIntroDialogue,
+  getShowerTakenDialogue,
+  getShowerPromptDialogue,
+  getSchoolIntroDialogue,
+  getContinueGameDialogue,
+  GTA_DIALOGUE,
+  MICAEL_DIALOGUE,
+  getDavidDialogue,
+  getBurritoDialogue,
+  getCafeteriaDialogue,
+  getSofaDialogue,
+  getDoomPcDialogue,
+  getGuidePhoneDialogue,
+  getGuideContractDialogue,
+  getGuideSignedDialogue,
+  getGuideStatusDialogue,
+  MISSION_ALREADY_DONE_DIALOGUE,
+  getMissionIntroDialogue,
+  getMissionCompleteDialogue,
+  getBossPreMissionDialogue,
+  getBossDefeatedDialogue,
+  getBattleVictoryDialogue,
+  getBattleDefeatDialogue
+} from './data/dialogues';
+import { MAPS as MAP_DATA } from './data/maps';
+import { getBossData } from './data/bosses';
+import {
+  ADM_M1_CONFIG,
+  ADM_M1_SCENARIOS,
+  ADM_M2_CONFIG,
+  ADM_M2_TASKS,
+  DEV_M1_QUESTIONS,
+  DEV_M2_SHUFFLE_ORDER,
+  getDevM2Steps,
+  MANUT_M1_PARTS,
+  MANUT_M1_SLOT_ORDER,
+  MANUT_M2_CONFIG,
+  MINIGAME_DELAYS,
+  REDES_M1_ORDER,
+  REDES_M1_SHUFFLE_ORDER,
+  REDES_M2_CONFIG
+} from './data/minigames';
 
 const gameApi = (() => {
   'use strict';
@@ -89,7 +132,7 @@ const gameApi = (() => {
       state.showered = !!data.showered;
       state.hasBurrito = !!data.hasBurrito;
       state.burritoActive = !!data.burritoActive;
-      if (data.currentMap && MAPS[data.currentMap]) {
+      if (data.currentMap && MAP_DATA[data.currentMap]) {
         state.currentMap = data.currentMap;
       }
       if (data.player) {
@@ -289,545 +332,12 @@ const gameApi = (() => {
     }
   }
 
-  /* ==========================================================================
-     4. DEFINIÇÃO DOS MAPAS (CASA -> RUA -> ESCOLA COMPLETA COM CORREDORES E SALAS)
-  ========================================================================== */
-  // Códigos de Tiles:
-  // 0: Piso livre
-  // 1: Parede / Árvore / Muro sólido
-  // 2: Grama / Floreira decorativa (andável)
-  // 3: Mobília / Bancada / Balcão / Armários sólidos
-  // 4: Porta / Escada / Tapete de transição
-  // 5: Placa / Pôster sólido (interagível)
-  // 6: Caminho / Faixa vermelha da marquise
-  // 8: Árvore / Palmeira grande
-  // 9: Asfalto da Rua (andável)
-  // 10: Chuveiro / Box do Banheiro (interagível)
-  // 11: Bancos de alvenaria / mesas do refeitório (sólido)
 
-  const MAPS = {
-    // 1. CASA DO JOGADOR (Esquerda: Quarto Indie | Direita: Banheiro)
-    house: {
-      theme: 'house',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,0,0,0,0,0,1,10,10,0,0,3,1],
-        [1,3,3,0,0,0,0,0,1,10,10,0,0,0,1],
-        [1,0,0,0,0,0,0,0,1,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,1,0,0,0,0,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,3,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,3,0,0,0,0,0,0,1,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,1,0,0,0,0,0,1],
-        [1,1,1,4,1,1,1,1,1,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '🚪 SAIR P/ RUA', x: 3, y: 9.2, color: '#fde047' },
-        { text: '🚿 BANHEIRO', x: 11, y: 0.6, color: '#38bdf8' }
-      ],
-      portals: [
-        { x: 3, y: 9, to: 'street', tx: 2, ty: 4, dir: 'down', requiresShower: true }
-      ],
-      entities: [
-        {
-          id: 'poster_pinkfloyd',
-          type: 'poster',
-          title: 'PÔSTER: PINK FLOYD',
-          x: 4,
-          y: 1,
-          text: 'Um pôster clássico do prisma de "The Dark Side of the Moon" (Pink Floyd) na parede do quarto.'
-        },
-        {
-          id: 'poster_nirvana',
-          type: 'poster',
-          title: 'PÔSTER: NIRVANA',
-          x: 5,
-          y: 1,
-          text: 'Pôster vintage do álbum "Nevermind" do Nirvana ao lado de discos de vinil empilhados.'
-        },
-        {
-          id: 'poster_radiohead',
-          type: 'poster',
-          title: 'PÔSTER: RADIOHEAD',
-          x: 6,
-          y: 1,
-          text: 'Arte minimalista de "OK Computer" (Radiohead) com luzes LED roxas em volta.'
-        },
-        {
-          id: 'indie_guitar',
-          type: 'sign',
-          title: 'GUITARRA & VITROLA',
-          x: 1,
-          y: 6,
-          text: 'Uma guitarra Fender Jazzmaster encostada perto de uma vitrola indie tocando lo-fi.'
-        },
-        {
-          id: 'bed_note',
-          type: 'sign',
-          title: 'CAMA BAGUNÇADA',
-          x: 2,
-          y: 2,
-          text: 'Você acabou de acordar com o canto dos galos! Melhor ir ao banheiro à direita tomar um banho.'
-        },
-        {
-          id: 'shower_box',
-          type: 'shower',
-          x: 10,
-          y: 2
-        }
-      ]
-    },
-
-    // 2. RUA A CAMINHO DA EEEP JAIME ALENCAR
-    street: {
-      theme: 'street',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,1,4,1,1,1,4,1,1,1,4,4,1,1,1],
-        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-        [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
-        [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
-        [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
-        [1,8,1,8,1,8,1,8,1,8,1,8,1,8,1]
-      ],
-      labels: [
-        { text: '🏠 CASA', x: 2, y: 2.7, color: '#fde047' },
-      ],
-      portals: [
-        { x: 2, y: 3, to: 'house', tx: 3, ty: 8, dir: 'up' },
-        { x: 6, y: 3, to: 'restaurant', tx: 7, ty: 8, dir: 'up' },
-        { x: 11, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
-      ],
-      entities: [
-        { id: 'gta_michael', type: 'gta', who: 'michael', x: 1, y: 5, char: 'michael' },
-        { id: 'gta_franklin', type: 'gta', who: 'franklin', x: 2, y: 5, char: 'franklin' },
-        { id: 'gta_trevor', type: 'gta', who: 'trevor', x: 3, y: 5, char: 'trevor' },
-        { id: 'micael_jaquison', type: 'micael', x: 8, y: 8, char: 'micael' },
-        {
-          id: 'school_facade_sign',
-          type: 'sign',
-          title: 'FACHADA — EDUCAÇÃO PROFISSIONAL',
-          x: 12,
-          y: 4,
-          text: 'EEEP JAIME ALENCAR DE OLIVEIRA — Educação Profissional. Entre pelo portão verde para conhecer o campus!'
-        }
-      ]
-    },
-
-    // 3. RESTAURANTE "ARRIBA SR CARLOS"
-    restaurant: {
-      theme: 'restaurant',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,3,3,3,3,3,3,3,3,3,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,3,3,3,3,3,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '🌮 ARRIBA SR CARLOS', x: 7, y: 0.7, color: '#fde047' },
-        { text: 'SAÍDA RUA', x: 7, y: 9.2, color: '#fff' }
-      ],
-      portals: [
-        { x: 7, y: 9, to: 'street', tx: 6, ty: 4, dir: 'down' }
-      ],
-      entities: [
-        { id: 'david_npc', type: 'david', name: 'David', x: 7, y: 2, char: 'david' },
-        {
-          id: 'menu_board',
-          type: 'sign',
-          title: 'CARDÁPIO MEXICANO',
-          x: 2,
-          y: 2,
-          text: 'ESPECIAL DA CASA: Super Burrito Californiano! Garante energia máxima e +1.1x de velocidade permanente!'
-        }
-      ]
-    },
-
-    // 4. PÁTIO CENTRAL DA ESCOLA (Inspirado no JSON: piso intertravado, faixas vermelhas, bancos com palmeiras e acessos aos corredores e refeitório)
-    courtyard: {
-      theme: 'courtyard',
-      grid: [
-        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1],
-        [1,6,6,6,6,6,6,6,6,6,6,6,6,6,1],
-        [1,6,0,0,0,0,0,0,0,0,0,0,0,6,1],
-        [1,6,0,11,8,0,0,0,0,0,8,11,0,6,1],
-        [4,6,0,11,11,0,0,0,0,0,11,11,0,6,4],
-        [4,6,0,0,0,0,0,0,0,0,0,0,0,6,4],
-        [1,6,0,11,8,0,0,0,0,0,8,11,0,6,1],
-        [1,6,0,11,11,0,0,0,0,0,11,11,0,6,1],
-        [1,6,6,6,6,6,6,6,6,6,6,6,6,6,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '🏛️ ALA DE SALAS (TÉRREO)', x: 7, y: 0.6, color: '#fde047' },
-        { text: '🍽️ REFEITÓRIO', x: 1.5, y: 4.5, color: '#fb923c' },
-        { text: '📚 BIBLIOTECA', x: 12.5, y: 4.5, color: '#c084fc' },
-        { text: '🚪 RUA', x: 7, y: 9.2, color: '#ffffff' }
-      ],
-      portals: [
-        { x: 6, y: 0, to: 'corridor_1f', tx: 6, ty: 8, dir: 'up' },
-        { x: 7, y: 0, to: 'corridor_1f', tx: 7, ty: 8, dir: 'up' },
-        { x: 8, y: 0, to: 'corridor_1f', tx: 8, ty: 8, dir: 'up' },
-        { x: 0, y: 4, to: 'cafeteria', tx: 13, ty: 4, dir: 'left' },
-        { x: 0, y: 5, to: 'cafeteria', tx: 13, ty: 5, dir: 'left' },
-        { x: 14, y: 4, to: 'library', tx: 1, ty: 4, dir: 'right' },
-        { x: 14, y: 5, to: 'library', tx: 1, ty: 5, dir: 'right' },
-        { x: 7, y: 9, to: 'street', tx: 11, ty: 4, dir: 'down' }
-      ],
-      entities: [
-        { id: 'helena', type: 'guide', name: 'Helena', x: 7, y: 3, char: 'helena' },
-        {
-          id: 'patio_student_1',
-          type: 'student',
-          name: 'ALUNA BEATRIZ',
-          x: 4,
-          y: 5,
-          char: 'npc',
-          text: 'BEATRIZ: Bem-vindo ao pátio central da EEEP! Pelo corredor lá ao fundo você chega nas salas do térreo e na escada para o 2º andar!'
-        },
-        {
-          id: 'patio_bench_info',
-          type: 'sign',
-          title: 'BANCO DO PÁTIO',
-          x: 3,
-          y: 3,
-          text: 'Bancos quadrados de alvenaria branca com assento de madeira escura e palmeiras ornamentais no centro do pátio.'
-        },
-        {
-          id: 'patio_extinguisher',
-          type: 'sign',
-          title: 'MAPA DO CAMPUS EEEP',
-          x: 11,
-          y: 3,
-          text: 'TÉRREO: Refeitório (Oeste), Biblioteca (Leste), Manutenção e Administração (Corredor Norte). 2º ANDAR (Escada): Lab. Desenvolvimento e Central de Redes.'
-        }
-      ]
-    },
-
-    // 5. CORREDOR DO TÉRREO (Conecta Pátio -> Oficina de Manutenção, Sala de Administração e Escada para o 2º Andar)
-    corridor_1f: {
-      theme: 'corridor',
-      grid: [
-        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1],
-        [1,3,3,0,0,0,6,6,6,0,0,0,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,3,3,0,0,0,0,0,0,0,0,0,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '🪜 ESCADA 2º ANDAR', x: 7, y: 0.6, color: '#38bdf8' },
-        { text: '🔧 MANUTENÇÃO', x: 1.8, y: 3.5, color: '#fb923c' },
-        { text: '📊 ADMINISTRAÇÃO', x: 12.2, y: 3.5, color: '#fde047' },
-        { text: '▼ PÁTIO CENTRAL', x: 7, y: 9.2, color: '#ffffff' }
-      ],
-      portals: [
-        { x: 6, y: 0, to: 'corridor_2f', tx: 6, ty: 8, dir: 'up' },
-        { x: 7, y: 0, to: 'corridor_2f', tx: 7, ty: 8, dir: 'up' },
-        { x: 8, y: 0, to: 'corridor_2f', tx: 8, ty: 8, dir: 'up' },
-        { x: 0, y: 3, to: 'manut', tx: 7, ty: 8, dir: 'up' },
-        { x: 0, y: 4, to: 'manut', tx: 7, ty: 8, dir: 'up' },
-        { x: 14, y: 3, to: 'adm', tx: 7, ty: 8, dir: 'up' },
-        { x: 14, y: 4, to: 'adm', tx: 7, ty: 8, dir: 'up' },
-        { x: 6, y: 9, to: 'courtyard', tx: 6, ty: 1, dir: 'down' },
-        { x: 7, y: 9, to: 'courtyard', tx: 7, ty: 1, dir: 'down' },
-        { x: 8, y: 9, to: 'courtyard', tx: 8, ty: 1, dir: 'down' }
-      ],
-      entities: [
-        {
-          id: 'c1_student',
-          type: 'student',
-          name: 'ALUNO PEDRO',
-          x: 5,
-          y: 4,
-          char: 'npc',
-          text: 'PEDRO: Aqui no térreo ficam a Oficina de Manutenção (esquerda) e a Sala de Administração (direita). Subindo a escada vermelha você chega nos labs de Desenvolvimento e Redes!'
-        },
-        {
-          id: 'c1_lockers',
-          type: 'sign',
-          title: 'ARMÁRIOS & EXTINTOR',
-          x: 2,
-          y: 1,
-          text: 'Fileira de armários escolares (lockers) cinzas e extintor de incêndio na parede branca com faixa vermelha.'
-        }
-      ]
-    },
-
-    // 6. CORREDOR DO 2º ANDAR (Guarda-corpos vermelhos, lockers e acesso ao Lab. Desenvolvimento e Central de Redes)
-    corridor_2f: {
-      theme: 'corridor2f',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,3,0,0,5,0,5,0,0,3,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,6,6,6,6,0,0,0,0,0,6,6,6,6,1],
-        [1,1,1,1,1,0,0,0,0,0,1,1,1,1,1],
-        [1,1,1,1,1,0,0,0,0,0,1,1,1,1,1],
-        [1,1,1,1,1,1,4,4,4,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '💻 LAB. DESENVOLVIMENTO', x: 2.3, y: 3.5, color: '#60a5fa' },
-        { text: '🌐 CENTRAL DE REDES', x: 12.1, y: 3.5, color: '#c084fc' },
-        { text: '🪜 DESCER P/ TÉRREO', x: 7, y: 9.2, color: '#fde047' }
-      ],
-      portals: [
-        { x: 0, y: 3, to: 'dev', tx: 7, ty: 8, dir: 'up' },
-        { x: 0, y: 4, to: 'dev', tx: 7, ty: 8, dir: 'up' },
-        { x: 14, y: 3, to: 'redes', tx: 7, ty: 8, dir: 'up' },
-        { x: 14, y: 4, to: 'redes', tx: 7, ty: 8, dir: 'up' },
-        { x: 6, y: 9, to: 'corridor_1f', tx: 6, ty: 1, dir: 'down' },
-        { x: 7, y: 9, to: 'corridor_1f', tx: 7, ty: 1, dir: 'down' },
-        { x: 8, y: 9, to: 'corridor_1f', tx: 8, ty: 1, dir: 'down' }
-      ],
-      entities: [
-        {
-          id: 'c2_student',
-          type: 'student',
-          name: 'ALUNA CAMILA',
-          x: 9,
-          y: 4,
-          char: 'npc',
-          text: 'CAMILA: Aqui do 2º andar dá para ver o pátio inteiro lá embaixo pelos corrimãos vermelhos! À esquerda fica o Lab de Desenvolvimento e à direita a Central de Redes.'
-        },
-        {
-          id: 'c2_mural1',
-          type: 'sign',
-          title: 'MURAL DE PROJETOS DS',
-          x: 6,
-          y: 1,
-          text: 'Exposição dos projetos integradores em React, TypeScript, Banco de Dados e Redes criados pelos alunos do 3º ano.'
-        },
-        {
-          id: 'c2_mural2',
-          type: 'sign',
-          title: 'PASSARELA SUPERIOR',
-          x: 8,
-          y: 1,
-          text: 'Corrimão tubular pintado de vermelho intenso com vista panorâmica para as palmeiras do pátio central.'
-        }
-      ]
-    },
-
-    // 7. REFEITÓRIO DA ESCOLA (Inspirado no JSON: estrutura metálica verde, cobogós, mesas claras com cadeiras turquesa e balcão de merenda)
-    cafeteria: {
-      theme: 'cafeteria',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,3,3,3,3,3,0,0,3,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,11,11,11,0,0,11,11,11,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,4],
-        [1,0,11,11,11,0,0,11,11,11,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '🍲 BALCÃO DE MERENDA', x: 4, y: 0.6, color: '#fde047' },
-        { text: 'PÁTIO ▶', x: 13.5, y: 4.5, color: '#4ade80' }
-      ],
-      portals: [
-        { x: 14, y: 4, to: 'courtyard', tx: 1, ty: 4, dir: 'right' },
-        { x: 14, y: 5, to: 'courtyard', tx: 1, ty: 5, dir: 'right' }
-      ],
-      entities: [
-        {
-          id: 'merendeira_npc',
-          type: 'cafeteria_staff',
-          name: 'TIA DA MERENDA',
-          x: 4,
-          y: 2,
-          char: 'npc'
-        },
-        {
-          id: 'cafeteria_student',
-          type: 'student',
-          name: 'ALUNO RAFAEL',
-          x: 8,
-          y: 5,
-          char: 'npc',
-          text: 'RAFAEL: O refeitório da EEEP é enorme! Tem paredes de cobogó para ventilar e a merenda daqui sempre recupera as energias antes das aulas práticas.'
-        },
-        {
-          id: 'bebedouro_industrial',
-          type: 'sign',
-          title: 'BEBEDOURO INOX',
-          x: 11,
-          y: 1,
-          text: 'Bebedouro industrial metálico geladinho ao lado da parede branca com faixa de azulejos vermelhos.'
-        }
-      ]
-    },
-
-    // 8. BIBLIOTECA & SALA DE ESTUDOS
-    library: {
-      theme: 'library',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,0,3,3,0,3,3,0,3,3,0,0,1],
-        [1,3,3,0,3,3,0,3,3,0,3,3,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [4,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,11,11,0,0,11,11,0,0,3,3,0,1],
-        [1,0,0,11,11,0,0,11,11,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
-      ],
-      labels: [
-        { text: '📚 ACERVO & ESTUDOS', x: 7, y: 0.6, color: '#c084fc' },
-        { text: '◀ PÁTIO', x: 1.5, y: 4.5, color: '#4ade80' }
-      ],
-      portals: [
-        { x: 0, y: 4, to: 'courtyard', tx: 13, ty: 4, dir: 'left' },
-        { x: 0, y: 5, to: 'courtyard', tx: 13, ty: 5, dir: 'left' }
-      ],
-      entities: [
-        {
-          id: 'librarian_npc',
-          type: 'student',
-          name: 'BIBLIOTECÁRIA CLARA',
-          x: 11,
-          y: 5,
-          char: 'npc',
-          text: 'CLARA: Bem-vindo à Biblioteca! Aqui temos livros de Algoritmos, Arquitetura de Computadores, Administração e Redes para ajudar nos desafios dos Chefes!'
-        },
-        {
-          id: 'book_clean_code',
-          type: 'sign',
-          title: 'ESTANTE DE COMPUTAÇÃO',
-          x: 2,
-          y: 2,
-          text: 'Livros em destaque: "Código Limpo", "Redes de Computadores" e "Sistemas Operacionais Modernos".'
-        }
-      ]
-    },
-
-    // 9. SALA DE DESENVOLVIMENTO (2º Andar - Esquerda)
-    dev: {
-      theme: 'dev',
-      areaKey: 'dev',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,0,0,0,0,0,0,0,0,0,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 1, ty: 3, dir: 'right' }],
-      entities: [
-        { id: 'dev_m1', type: 'mission', area: 'dev', mNum: 1, name: 'Monitor de Bugs', x: 3, y: 5, char: 'npc' },
-        { id: 'dev_m2', type: 'mission', area: 'dev', mNum: 2, name: 'Terminal Lógica', x: 11, y: 5, char: 'npc' },
-        { id: 'dev_doom_pc', type: 'doom_pc', name: 'PC Retrô DOOM', x: 2, y: 1 },
-        { id: 'dev_boss', type: 'boss', area: 'dev', name: 'Falcão & Alysson', x: 7, y: 2, char: 'falcao', char2: 'alysson' }
-      ]
-    },
-
-    // 10. OFICINA DE MANUTENÇÃO (Térreo - Esquerda)
-    manut: {
-      theme: 'manut',
-      areaKey: 'manut',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,0,0,0,0,0,0,0,0,0,0,0,3,1],
-        [1,3,0,0,0,0,0,0,0,0,0,0,0,3,1],
-        [1,0,0,3,3,0,0,0,0,0,3,3,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 1, ty: 3, dir: 'right' }],
-      entities: [
-        { id: 'manut_m1', type: 'mission', area: 'manut', mNum: 1, name: 'Bancada PC', x: 3, y: 5, char: 'npc' },
-        { id: 'manut_m2', type: 'mission', area: 'manut', mNum: 2, name: 'Estação Térmica', x: 11, y: 5, char: 'npc' },
-        { id: 'manut_boss', type: 'boss', area: 'manut', name: 'Igor & Leôncio', x: 7, y: 2, char: 'igor', char2: 'leoncio' }
-      ]
-    },
-
-    // 11. SALA DE ADMINISTRAÇÃO (Térreo - Direita)
-    adm: {
-      theme: 'adm',
-      areaKey: 'adm',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,3,3,3,3,3,3,3,3,3,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [{ text: 'SAÍDA CORREDOR', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'corridor_1f', tx: 13, ty: 3, dir: 'left' }],
-      entities: [
-        { id: 'adm_m1', type: 'mission', area: 'adm', mNum: 1, name: 'Analista Caixa', x: 4, y: 5, char: 'npc' },
-        { id: 'adm_m2', type: 'mission', area: 'adm', mNum: 2, name: 'Quadro Kanban', x: 10, y: 5, char: 'npc' },
-        { id: 'adm_boss', type: 'boss', area: 'adm', name: 'Maryanne & Wendila', x: 7, y: 2, char: 'maryanne', char2: 'wendila' },
-        { id: 'adm_sofa', type: 'sofa', name: 'Sofá da Administração', x: 2, y: 6, w: 2, h: 1 }
-      ]
-    },
-
-    // 12. CENTRAL DE REDES (2º Andar - Direita)
-    redes: {
-      theme: 'redes',
-      areaKey: 'redes',
-      grid: [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,3,3,3,0,0,0,0,0,0,0,3,3,3,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,0,0,0,0,0,0,0,0,0,3,0,1],
-        [1,0,3,0,0,0,0,0,0,0,0,0,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,0,0,0,3,3,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,4,1,1,1,1,1,1,1]
-      ],
-      labels: [{ text: 'SAÍDA CORREDOR 2º', x: 7, y: 9.2, color: '#fff' }],
-      portals: [{ x: 7, y: 9, to: 'corridor_2f', tx: 13, ty: 3, dir: 'left' }],
-      entities: [
-        { id: 'redes_m1', type: 'mission', area: 'redes', mNum: 1, name: 'Rack de Cabos', x: 4, y: 5, char: 'npc' },
-        { id: 'redes_m2', type: 'mission', area: 'redes', mNum: 2, name: 'Servidor Firewall', x: 10, y: 5, char: 'npc' },
-        { id: 'redes_boss', type: 'boss', area: 'redes', name: 'Dudu & Alisson', x: 7, y: 2, char: 'dudu', char2: 'alisson' }
-      ]
-    }
-  };
 
   function syncCharacterUI() {
     const cast = getCast();
 
-    const guideEntity = MAPS.courtyard.entities.find(e => e.type === 'guide');
+    const guideEntity = MAP_DATA.courtyard.entities.find(e => e.type === 'guide');
     if (guideEntity) {
       guideEntity.id = cast.guideKey;
       guideEntity.name = cast.guideName;
@@ -879,10 +389,9 @@ const gameApi = (() => {
   }
 
   function consumeBurrito() {
+    const cast = getCast();
     if (state.burritoActive) {
-      Dialogue.start([
-        { speaker: 'SUPER BURRITO CALIFORNIANO', char: getCast().heroKey, text: 'O poder do Super Burrito Californiano do Arriba Sr Carlos já está ativo! Sua velocidade está em 1,1x ilimitada!' }
-      ]);
+      Dialogue.start(getBurritoDialogue(true, cast));
       return;
     }
     if (!state.hasBurrito) return;
@@ -891,9 +400,7 @@ const gameApi = (() => {
     state.player.hp = state.player.maxHp;
     syncCharacterUI();
     Storage.save();
-    Dialogue.start([
-      { speaker: getCast().heroUpper, char: getCast().heroKey, text: 'Nham! Esse Super Burrito Californiano do David é bom demais! Sinto minha velocidade aumentar em 1,1x permanentemente!' }
-    ]);
+    Dialogue.start(getBurritoDialogue(false, cast));
   }
 
   /* ==========================================================================
@@ -976,13 +483,7 @@ const gameApi = (() => {
   function talkToGuide() {
     const cast = getCast();
     if (state.currentMap === 'house' || state.currentMap === 'street' || state.currentMap === 'restaurant') {
-      Dialogue.start([
-        {
-          speaker: cast.guideUpper,
-          char: cast.guideKey,
-          text: `Ligação rápida pelo celular: "Oi, ${cast.heroName}! Estou te esperando no Pátio Central da EEEP Jaime Alencar de Oliveira. Siga pela rua até o portão da escola!"`
-        }
-      ]);
+      Dialogue.start(getGuidePhoneDialogue(cast));
       return;
     }
 
@@ -990,13 +491,7 @@ const gameApi = (() => {
 
     if (earned === 4 && !state.contractSigned) {
       Sound.fanfare();
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.heroName}!! Você conseguiu! Conquistou as 4 Insígnias da EEEP Jaime Alencar de Oliveira!` },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: `${cast.guideName}, quero muito te agradecer! Sem a sua orientação e suas dicas em cada área, eu não teria conseguido vencer todos os chefes.` },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: 'Vim conhecer a escola hoje, e agora tenho certeza absoluta de que quero fazer Desenvolvimento de Sistemas aqui!' },
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Que alegria ver você mandar tão bem, ${cast.heroName}! Falcão, Alysson, Igor, Leôncio, Maryanne, Wendila, Dudu e Alisson já aprovaram sua entrada.` },
-        { speaker: cast.guideUpper, char: cast.guideKey, text: 'Aqui está o Contrato Oficial de Matrícula do curso. Basta assinar para oficializar seu lugar na Jaime Alencar!' }
-      ], () => {
+      Dialogue.start(getGuideContractDialogue(cast), () => {
         openContractScreen();
       });
       return;
@@ -1006,20 +501,14 @@ const gameApi = (() => {
     state.player.hp = state.player.maxHp;
 
     if (state.contractSigned) {
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `${cast.welcomeWord} oficialmente ao curso de Desenvolvimento de Sistemas, ${cast.heroName}! Sua energia está 100% restaurada.` }
-      ]);
+      Dialogue.start(getGuideSignedDialogue(cast));
       return;
     }
 
     const pending = ['dev', 'manut', 'adm', 'redes'].filter(k => !state.progress[k].boss);
     const names = pending.map(k => AREA_INFO[k].name.replace('LAB. ', '').replace('OFICINA DE ', '').replace('SALA DE ', '').replace('CENTRAL DE ', ''));
 
-    Dialogue.start([
-      { speaker: cast.guideUpper, char: cast.guideKey, text: `Oi, ${cast.heroName}! Restaurei seu HP para 100% (tipo um Centro Pokémon!).` },
-      { speaker: cast.guideUpper, char: cast.guideKey, text: `Você já tem ${earned}/4 Insígnias. Ainda faltam: ${names.join(', ')}.` },
-      { speaker: cast.guideUpper, char: cast.guideKey, text: 'No corredor do térreo ficam Manutenção e Administração; subindo a escada para o 2º andar ficam Desenvolvimento e Redes!' }
-    ]);
+    Dialogue.start(getGuideStatusDialogue(cast, earned, names));
   }
 
   /* ==========================================================================
@@ -1044,128 +533,8 @@ const gameApi = (() => {
     closeMinigame();
     Storage.save();
     const bothDone = state.progress[area].m1 && state.progress[area].m2;
-    Dialogue.start([
-      {
-        speaker: cast.guideUpper,
-        char: cast.guideKey,
-        text: bothDone
-          ? `Mandou muito bem, ${cast.heroName}! Você concluiu as 2 missões de ${AREA_INFO[area].name}! Agora os Chefes ${AREA_INFO[area].bosses} estão prontos para a batalha no fundo da sala!`
-          : `Missão ${mNum} concluída com sucesso, ${cast.heroName}! Agora faça a outra missão desta sala para desafiar os Chefes!`
-      }
-    ]);
+    Dialogue.start(getMissionCompleteDialogue(AREA_INFO[area].name, AREA_INFO[area].bosses, mNum, bothDone, cast));
     updateHUD();
-  }
-
-  function getMissionIntroDialogue(area, mNum) {
-    const cast = getCast();
-    const isHelena = cast.heroKey === 'helena';
-    const table = {
-      dev: {
-        1: [
-          {
-            speaker: 'MONITOR DE CÓDIGO',
-            char: 'npc',
-            text: `E aí, ${cast.heroName}! Nosso script em JavaScript quebrou e está dando tela vermelha de erro no console!`
-          },
-          {
-            speaker: 'MONITOR DE CÓDIGO',
-            char: 'npc',
-            text: 'Preciso da sua atenção: analise as 3 instruções com defeito e aponte a correção certa para o código compilar!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE ALGORITMOS',
-            char: 'npc',
-            text: `${isHelena ? 'Bem-vinda' : 'Bem-vindo'} ao Terminal de Lógica, ${cast.heroName}! Um bom desenvolvedor pensa na sequência antes de sair digitando.`
-          },
-          {
-            speaker: 'MONITORA DE ALGORITMOS',
-            char: 'npc',
-            text: 'Coloque as 5 etapas do algoritmo na ordem correta para calcular a média e emitir o resultado da aprovação!'
-          }
-        ]
-      },
-      manut: {
-        1: [
-          {
-            speaker: 'MONITOR DA BANCADA',
-            char: 'npc',
-            text: `Cuidado onde pisa, ${cast.heroName}! Tem parafuso, cabo e componente espalhado por toda a bancada.`
-          },
-          {
-            speaker: 'MONITOR DA BANCADA',
-            char: 'npc',
-            text: 'O Leôncio pediu para montar este PC: clique no Componente à esquerda e depois no Slot correspondente na Placa-Mãe!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA TÉRMICA',
-            char: 'npc',
-            text: 'Alerta vermelho! Esse processador está fervendo a 95°C porque a poeira entupiu as aletas do cooler!'
-          },
-          {
-            speaker: 'MONITORA TÉRMICA',
-            char: 'npc',
-            text: 'Clique rápido nos focos de poeira e calor antes que o tempo esgote para baixar a temperatura abaixo de 45°C!'
-          }
-        ]
-      },
-      adm: {
-        1: [
-          {
-            speaker: 'MONITOR FINANCEIRO',
-            char: 'npc',
-            text: `Planilhas a postos, ${cast.heroName}! A Maryanne não admite furos nas contas nem decisões sem planejamento financeiro.`
-          },
-          {
-            speaker: 'MONITOR FINANCEIRO',
-            char: 'npc',
-            text: 'Analise cada cenário de receita e despesa e mantenha nosso saldo final de caixa acima de R$ 1.200!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE GESTÃO',
-            char: 'npc',
-            text: 'O caos corporativo ameaça a sala! Demandas e tarefas estão chegando de todos os lados sem prioridade.'
-          },
-          {
-            speaker: 'MONITORA DE GESTÃO',
-            char: 'npc',
-            text: 'Classifique cada tarefa com agilidade na coluna certa do Kanban: Urgente (fazer agora), Planejar (backlog) ou Concluído!'
-          }
-        ]
-      },
-      redes: {
-        1: [
-          {
-            speaker: 'MONITOR DE REDES',
-            char: 'npc',
-            text: `Fala, ${cast.heroName}! Sem cabeamento estruturado e conector bem feito, não existe internet no campus!`
-          },
-          {
-            speaker: 'MONITOR DE REDES',
-            char: 'npc',
-            text: 'Conecte os 4 pares de fios na ordem correta da norma técnica: Verde, Laranja, Azul e Marrom!'
-          }
-        ],
-        2: [
-          {
-            speaker: 'MONITORA DE FIREWALL',
-            char: 'npc',
-            text: 'Atenção imediata! Nosso gateway está sob bombardeio de pacotes maliciosos tentando invadir o servidor da escola!'
-          },
-          {
-            speaker: 'MONITORA DE FIREWALL',
-            char: 'npc',
-            text: 'Clique com precisão nos pacotes vermelhos (Malware) para bloqueá-los, mas deixe o tráfego verde (HTTP seguro) passar!'
-          }
-        ]
-      }
-    };
-    return table[area][mNum];
   }
 
   function openMinigameScreen(area, mNum) {
@@ -1189,13 +558,12 @@ const gameApi = (() => {
 
   function startMinigame(area, mNum) {
     if (state.progress[area]['m' + mNum]) {
-      Dialogue.start([
-        { speaker: 'MONITOR', char: 'npc', text: 'Você já completou esta missão com perfeição! Pode avançar para o próximo desafio.' }
-      ]);
+      Dialogue.start(MISSION_ALREADY_DONE_DIALOGUE);
       return;
     }
 
-    const intro = getMissionIntroDialogue(area, mNum);
+    const cast = getCast();
+    const intro = getMissionIntroDialogue(area, mNum, cast);
     Dialogue.start(intro, () => {
       openMinigameScreen(area, mNum);
     }, { endMode: 'minigame' });
@@ -1204,35 +572,7 @@ const gameApi = (() => {
   // --- DEV MISSÃO 1: CAÇA AOS BUGS ---
   function runDevM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'DEV M1: CAÇA AOS BUGS';
-    const questions = [
-      {
-        code: 'let nota = 8;\nif (nota = 10) {\n  console.log("Nota máxima!");\n}',
-        q: 'Qual correção resolve o bug na condição do IF?',
-        opts: [
-          { t: 'Trocar (nota = 10) por (nota === 10)', ok: true },
-          { t: 'Apagar a palavra let', ok: false },
-          { t: 'Trocar console.log por print()', ok: false }
-        ]
-      },
-      {
-        code: 'function somar(a, b) {\n  let total = a + b;\n  // Faltou devolver o resultado!\n}',
-        q: 'O que falta para a função retornar a soma?',
-        opts: [
-          { t: 'Adicionar: break total;', ok: false },
-          { t: 'Adicionar: return total;', ok: true },
-          { t: 'Trocar a + b por a - b', ok: false }
-        ]
-      },
-      {
-        code: 'let alunos = ["Lucas", "Helena"];\nconsole.log(alunos[2]); // undefined!',
-        q: 'Por que deu undefined? Como acessar "Helena"?',
-        opts: [
-          { t: 'Arrays começam no índice 0, então usar alunos[1]', ok: true },
-          { t: 'Usar alunos[3] para pegar o último', ok: false },
-          { t: 'Colocar aspas no número 2', ok: false }
-        ]
-      }
-    ];
+    const questions = DEV_M1_QUESTIONS;
     let idx = 0;
 
     function render() {
@@ -1258,7 +598,7 @@ const gameApi = (() => {
               feedback.textContent = '';
               if (idx >= questions.length) completeMission('dev', 1);
               else render();
-            }, 650);
+            }, MINIGAME_DELAYS.devM1Feedback);
           } else {
             Sound.error();
             btn.classList.add('wrong');
@@ -1275,14 +615,8 @@ const gameApi = (() => {
   function runDevM2(body, feedback) {
     const hero = getCast().heroName;
     document.getElementById('mgTitle').textContent = 'DEV M2: LÓGICA DE ALGORITMO';
-    const steps = [
-      `1. Ler as notas de ${hero}`,
-      '2. Calcular a média: (n1 + n2) / 2',
-      '3. Verificar SE média >= 7',
-      '4. Exibir "Aprovado em DS!"',
-      '5. Fim do algoritmo'
-    ];
-    const shuffled = [steps[2], steps[0], steps[4], steps[1], steps[3]];
+    const steps = getDevM2Steps(hero);
+    const shuffled = DEV_M2_SHUFFLE_ORDER.map(stepIdx => steps[stepIdx]);
     let nextExpected = 0;
 
     function render() {
@@ -1308,7 +642,7 @@ const gameApi = (() => {
             nextExpected++;
             feedback.textContent = 'Boa sequência lógica!';
             if (nextExpected === steps.length) {
-              setTimeout(() => completeMission('dev', 2), 500);
+              setTimeout(() => completeMission('dev', 2), MINIGAME_DELAYS.devM2Complete);
             } else {
               render();
             }
@@ -1326,13 +660,8 @@ const gameApi = (() => {
   // --- MANUTENÇÃO MISSÃO 1: MONTAGEM DE PC ---
   function runManutM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'MANUT M1: MONTAGEM DE PC';
-    const parts = [
-      { id: 'cpu', label: '🧠 Processador (CPU)', slot: 'Soquete LGA da Placa-Mãe' },
-      { id: 'ram', label: '📏 Memória RAM DDR4', slot: 'Slot DIMM com travas' },
-      { id: 'ssd', label: '💾 SSD NVMe M.2', slot: 'Conector M.2 de Armazenamento' },
-      { id: 'psu', label: '⚡ Fonte ATX 500W', slot: 'Conector de Energia 24 Pinos' }
-    ];
-    const slotsShuffled = [parts[2], parts[0], parts[3], parts[1]];
+    const parts = MANUT_M1_PARTS;
+    const slotsShuffled = MANUT_M1_SLOT_ORDER.map(partIdx => parts[partIdx]);
     let selectedPart = null;
     const matched = {};
 
@@ -1380,7 +709,7 @@ const gameApi = (() => {
             selectedPart = null;
             feedback.textContent = '✓ Encaixe perfeito!';
             if (Object.keys(matched).length === parts.length) {
-              setTimeout(() => completeMission('manut', 1), 500);
+              setTimeout(() => completeMission('manut', 1), MINIGAME_DELAYS.manutM1Complete);
             } else render();
           } else {
             Sound.error();
@@ -1396,10 +725,10 @@ const gameApi = (() => {
   // --- MANUTENÇÃO MISSÃO 2: LIMPEZA TÉRMICA (TEMPO REAL) ---
   function runManutM2(body, feedback) {
     document.getElementById('mgTitle').textContent = 'MANUT M2: LIMPEZA TÉRMICA';
-    let temp = 95;
-    let timeLeft = 18;
+    let temp = MANUT_M2_CONFIG.initialTemp;
+    let timeLeft = MANUT_M2_CONFIG.initialTimeLeft;
     let cleaned = 0;
-    const goal = 10;
+    const goal = MANUT_M2_CONFIG.goal;
 
     body.innerHTML = `
       <div class="mg-instruction">Clique rápido nos focos de poeira/calor (🔥) para baixar a temperatura abaixo de 45°C!</div>
@@ -1416,28 +745,28 @@ const gameApi = (() => {
       const spot = document.createElement('div');
       spot.className = 'dust-spot';
       spot.textContent = '🔥';
-      spot.style.left = (8 + Math.random() * 80) + '%';
-      spot.style.top = (8 + Math.random() * 72) + '%';
+      spot.style.left = (MANUT_M2_CONFIG.spotLeftMin + Math.random() * MANUT_M2_CONFIG.spotLeftRange) + '%';
+      spot.style.top = (MANUT_M2_CONFIG.spotTopMin + Math.random() * MANUT_M2_CONFIG.spotTopRange) + '%';
       spot.onclick = () => {
         Sound.select();
         spot.remove();
         cleaned++;
-        temp = Math.max(38, temp - 6);
+        temp = Math.max(MANUT_M2_CONFIG.minimumTemp, temp - MANUT_M2_CONFIG.tempDropPerSpot);
         updateStatus();
         feedback.textContent = `Limpeza ${cleaned}/${goal} — Temperatura: ${temp}°C`;
-        if (cleaned >= goal || temp <= 44) {
+        if (cleaned >= goal || temp <= MANUT_M2_CONFIG.successTemp) {
           clearInterval(timer);
           clearInterval(spawner);
           completeMission('manut', 2);
         }
       };
       arena.appendChild(spot);
-      setTimeout(() => { if (spot.parentNode) spot.remove(); }, 2200);
+      setTimeout(() => { if (spot.parentNode) spot.remove(); }, MANUT_M2_CONFIG.spotLifetime);
     }
 
     spawnDust();
     spawnDust();
-    const spawner = setInterval(spawnDust, 850);
+    const spawner = setInterval(spawnDust, MANUT_M2_CONFIG.spotSpawnInterval);
     const timer = setInterval(() => {
       timeLeft--;
       updateStatus();
@@ -1446,9 +775,9 @@ const gameApi = (() => {
         clearInterval(spawner);
         Sound.error();
         feedback.textContent = 'Tempo esgotado! Reiniciando limpeza...';
-        setTimeout(() => runManutM2(body, feedback), 1100);
+        setTimeout(() => runManutM2(body, feedback), MANUT_M2_CONFIG.retryDelay);
       }
-    }, 1000);
+    }, MANUT_M2_CONFIG.timerInterval);
 
     activeMinigameCleanup = () => {
       clearInterval(timer);
@@ -1459,34 +788,9 @@ const gameApi = (() => {
   // --- ADMINISTRAÇÃO MISSÃO 1: FLUXO DE CAIXA ---
   function runAdmM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'ADM M1: FLUXO DE CAIXA';
-    let saldo = 1000;
+    let saldo = ADM_M1_CONFIG.initialBalance;
     let idx = 0;
-    const scenarios = [
-      {
-        q: 'Um cliente pediu um site escolar. Como definir o orçamento inicial?',
-        opts: [
-          { t: 'Cobrar R$ 600 com escopo claro (+R$ 400 lucro)', delta: 400, msg: 'Ótima precificação!' },
-          { t: 'Fazer de graça sem contrato (-R$ 300 custo)', delta: -300, msg: 'Prejuízo no caixa!' },
-          { t: 'Gastar tudo em brindes antes de vender (-R$ 400)', delta: -400, msg: 'Faltou planejamento!' }
-        ]
-      },
-      {
-        q: 'O laboratório precisa de licenças de software. Qual a melhor gestão?',
-        opts: [
-          { t: 'Comprar 20 licenças caras sem usar (-R$ 500)', delta: -500, msg: 'Desperdício de verba!' },
-          { t: 'Usar ferramentas Open Source confiáveis (+R$ 200 economia)', delta: 200, msg: 'Decisão inteligente e sustentável!' },
-          { t: 'Ignorar o orçamento (-R$ 250)', delta: -250, msg: 'Furo no fluxo de caixa!' }
-        ]
-      },
-      {
-        q: 'Sobrou caixa no projeto de TI. O que fazer para crescer?',
-        opts: [
-          { t: 'Criar reserva de emergência e investir em marketing (+R$ 300)', delta: 300, msg: 'Gestão exemplar!' },
-          { t: 'Gastar tudo em festa sem controle (-R$ 600)', delta: -600, msg: 'O caixa zerou!' },
-          { t: 'Deixar contas atrasarem com multa (-R$ 350)', delta: -350, msg: 'Juros corroeram o lucro!' }
-        ]
-      }
-    ];
+    const scenarios = ADM_M1_SCENARIOS;
 
     function render() {
       document.getElementById('mgStatus').textContent = `💰 R$ ${saldo} | Cenário ${idx + 1}/3`;
@@ -1507,13 +811,13 @@ const gameApi = (() => {
           idx++;
           setTimeout(() => {
             if (idx >= scenarios.length) {
-              if (saldo >= 1200) completeMission('adm', 1);
+              if (saldo >= ADM_M1_CONFIG.minimumFinalBalance) completeMission('adm', 1);
               else {
                 feedback.textContent = `Saldo final R$ ${saldo} ficou abaixo de R$ 1.200! Vamos replanejar.`;
-                setTimeout(() => runAdmM1(body, feedback), 1300);
+                setTimeout(() => runAdmM1(body, feedback), ADM_M1_CONFIG.retryDelay);
               }
             } else render();
-          }, 700);
+          }, ADM_M1_CONFIG.choiceDelay);
         };
         opts.appendChild(b);
       });
@@ -1524,19 +828,12 @@ const gameApi = (() => {
   // --- ADMINISTRAÇÃO MISSÃO 2: QUADRO KANBAN ---
   function runAdmM2(body, feedback) {
     document.getElementById('mgTitle').textContent = 'ADM M2: QUADRO KANBAN';
-    const tasks = [
-      { t: '🔥 Servidor caiu na hora da apresentação!', col: 'urgente' },
-      { t: '📅 Definir metas do próximo semestre', col: 'planejar' },
-      { t: '✅ Relatório de notas já assinado e entregue', col: 'concluido' },
-      { t: '🚨 Corrigir bug de login antes da prova', col: 'urgente' },
-      { t: '🗺️ Pesquisar novas tecnologias para o curso', col: 'planejar' },
-      { t: '🏁 Backup semanal finalizado com sucesso', col: 'concluido' }
-    ];
+    const tasks = ADM_M2_TASKS;
     let idx = 0;
     let hits = 0;
 
     function render() {
-      document.getElementById('mgStatus').textContent = `Acertos ${hits}/5 | Card ${idx + 1}/6`;
+      document.getElementById('mgStatus').textContent = `Acertos ${hits}/${ADM_M2_CONFIG.requiredHits} | Card ${idx + 1}/${tasks.length}`;
       const card = tasks[idx];
       body.innerHTML = `
         <div class="mg-instruction">Classifique a tarefa na coluna correta do Kanban:</div>
@@ -1560,13 +857,13 @@ const gameApi = (() => {
           idx++;
           setTimeout(() => {
             if (idx >= tasks.length) {
-              if (hits >= 5) completeMission('adm', 2);
+              if (hits >= ADM_M2_CONFIG.requiredHits) completeMission('adm', 2);
               else {
-                feedback.textContent = `Você acertou ${hits}/6 (precisa de 5). Reorganizando quadro...`;
-                setTimeout(() => runAdmM2(body, feedback), 1200);
+                feedback.textContent = `Você acertou ${hits}/${tasks.length} (precisa de ${ADM_M2_CONFIG.requiredHits}). Reorganizando quadro...`;
+                setTimeout(() => runAdmM2(body, feedback), MINIGAME_DELAYS.admM2Retry);
               }
             } else render();
-          }, 550);
+          }, MINIGAME_DELAYS.admM2Choice);
         };
       });
     }
@@ -1576,13 +873,8 @@ const gameApi = (() => {
   // --- REDES MISSÃO 1: PADRÃO DE CABOS RJ45 ---
   function runRedesM1(body, feedback) {
     document.getElementById('mgTitle').textContent = 'REDES M1: CRIMPAGEM DE CABOS';
-    const order = [
-      { id: 'verde', label: '🟢 Par Verde (Pino 1)', color: '#22c55e' },
-      { id: 'laranja', label: '🟠 Par Laranja (Pino 2)', color: '#f97316' },
-      { id: 'azul', label: '🔵 Par Azul (Pino 3)', color: '#3b82f6' },
-      { id: 'marrom', label: '🟤 Par Marrom (Pino 4)', color: '#92400e' }
-    ];
-    const shuffled = [order[2], order[0], order[3], order[1]];
+    const order = REDES_M1_ORDER;
+    const shuffled = REDES_M1_SHUFFLE_ORDER.map(orderIdx => order[orderIdx]);
     let step = 0;
 
     function render() {
@@ -1608,7 +900,7 @@ const gameApi = (() => {
             Sound.select();
             step++;
             feedback.textContent = '✓ Sinal de rede subindo!';
-            if (step === order.length) setTimeout(() => completeMission('redes', 1), 500);
+            if (step === order.length) setTimeout(() => completeMission('redes', 1), MINIGAME_DELAYS.redesM1Complete);
             else render();
           } else {
             Sound.error();
@@ -1626,7 +918,7 @@ const gameApi = (() => {
     document.getElementById('mgTitle').textContent = 'REDES M2: FIREWALL EM AÇÃO';
     let blocked = 0;
     let leaks = 0;
-    const goal = 6;
+    const goal = REDES_M2_CONFIG.goal;
     const packets = [];
 
     body.innerHTML = `
@@ -1643,15 +935,21 @@ const gameApi = (() => {
     updateStatus();
 
     function spawnPacket() {
-      const isVirus = Math.random() < 0.62;
+      const isVirus = Math.random() < REDES_M2_CONFIG.virusProbability;
       const el = document.createElement('div');
       el.className = 'packet-item ' + (isVirus ? 'packet-virus' : 'packet-safe');
       el.textContent = isVirus ? '☠️ MALWARE' : '🔒 HTTP OK';
-      const y = 12 + Math.random() * 125;
+      const y = REDES_M2_CONFIG.minimumY + Math.random() * REDES_M2_CONFIG.yRange;
       el.style.top = y + 'px';
-      el.style.left = '-10px';
+      el.style.left = REDES_M2_CONFIG.initialX + 'px';
 
-      const pkt = { el, x: -10, speed: 1.8 + Math.random() * 1.4, isVirus, alive: true };
+      const pkt = {
+        el,
+        x: REDES_M2_CONFIG.initialX,
+        speed: REDES_M2_CONFIG.baseSpeed + Math.random() * REDES_M2_CONFIG.speedRange,
+        isVirus,
+        alive: true
+      };
       el.onclick = () => {
         if (!pkt.alive) return;
         pkt.alive = false;
@@ -1674,9 +972,9 @@ const gameApi = (() => {
       packets.push(pkt);
     }
 
-    const spawner = setInterval(spawnPacket, 950);
+    const spawner = setInterval(spawnPacket, REDES_M2_CONFIG.spawnInterval);
     const mover = setInterval(() => {
-      const maxW = arena.clientWidth - 36;
+      const maxW = arena.clientWidth - REDES_M2_CONFIG.serverInset;
       packets.forEach(p => {
         if (!p.alive) return;
         p.x += p.speed;
@@ -1689,15 +987,15 @@ const gameApi = (() => {
             leaks++;
             feedback.textContent = '🚨 Um vírus invadiu o servidor!';
             updateStatus();
-            if (leaks >= 3) {
+            if (leaks >= REDES_M2_CONFIG.maxLeaks) {
               cleanup();
               feedback.textContent = 'Muitos vírus passaram! Reiniciando Firewall...';
-              setTimeout(() => runRedesM2(body, feedback), 1100);
+              setTimeout(() => runRedesM2(body, feedback), REDES_M2_CONFIG.retryDelay);
             }
           }
         }
       });
-    }, 30);
+    }, REDES_M2_CONFIG.moveInterval);
 
     function cleanup() {
       clearInterval(spawner);
@@ -1710,218 +1008,6 @@ const gameApi = (() => {
   /* ==========================================================================
      8. SISTEMA DE BATALHA POKÉMON FIRERED + 4 MECÂNICAS ESPECIAIS ÚNICAS
   ========================================================================== */
-  function getBossData(area) {
-    const cast = getCast();
-    const isHelena = cast.heroKey === 'helena';
-    const table = {
-      dev: {
-        name: 'FALCÃO & ALYSSON',
-        char1: 'falcao',
-        char2: 'alysson',
-        theme: 'theme-dev',
-        maxHp: 145,
-        intro: [
-          {
-            speaker: 'FALCÃO & ALYSSON',
-            char: 'falcao',
-            char2: 'alysson',
-            text: `Mandou muito bem nas missões, ${cast.heroName}! Mas agora você vai encarar o deploy final contra a dupla de Desenvolvimento!`
-          },
-          {
-            speaker: cast.heroUpper,
-            char: cast.heroKey,
-            text: `${isHelena ? 'Pronta' : 'Pronto'} para o desafio! Testei cada função e meu raciocínio lógico está afiado!`
-          },
-          {
-            speaker: cast.guideUpper,
-            char: cast.guideKey,
-            text: `Surjo do nada no 2º andar para dar o help! ${cast.heroName}: acerte a zona verde no 'Compilar Golpe' para dano crítico! Se eles meterem um Bug, use 'Debugar'!`
-          },
-          {
-            speaker: 'FALCÃO & ALYSSON',
-            char: 'falcao',
-            char2: 'alysson',
-            text: 'Chega de papo no terminal! Vamos ver se sua lógica resiste ao nosso Loop Infinito!'
-          }
-        ],
-        winText: `Excelente código, ${cast.heroName}! Refatoração impecável e zero bugs em produção. Você conquistou a Insígnia do Código!`
-      },
-      manut: {
-        name: 'IGOR & LEÔNCIO',
-        char1: 'igor',
-        char2: 'leoncio',
-        theme: 'theme-manut',
-        maxHp: 150,
-        intro: [
-          {
-            speaker: 'LEÔNCIO',
-            char: 'leoncio',
-            char2: 'igor',
-            text: 'Achei a pasta térmica que o Dalison tinha surrupiado! Agora sim o hardware vai cantar alto!'
-          },
-          {
-            speaker: 'IGOR',
-            char: 'igor',
-            text: `Você montou o PC e limpou os coolers direitinho, ${cast.heroName}. Mas aqui na bancada só passa quem controla o calor sob pressão!`
-          },
-          {
-            speaker: cast.guideUpper,
-            char: cast.guideKey,
-            text: `Broto de novo na sala! Dica de mestre: controle o TERMÔMETRO! Se passar de 85°C você frita. Use 'Pasta Térmica' para resfriar e soltar o 'Overclock Turbo'!`
-          },
-          {
-            speaker: 'LEÔNCIO & IGOR',
-            char: 'leoncio',
-            char2: 'igor',
-            text: 'Preparem os gabinetes e apertem os parafusos! Vamos ver quem aguenta a sobrecarga!'
-          }
-        ],
-        winText: 'Montagem limpa e gabinete gelado! Até o Leôncio parou de reclamar da pasta térmica. Tome a Insígnia do Hardware!'
-      },
-      adm: {
-        name: 'MARYANNE & WENDILA',
-        char1: 'maryanne',
-        char2: 'wendila',
-        theme: 'theme-adm',
-        maxHp: 145,
-        intro: [
-          {
-            speaker: 'MARYANNE',
-            char: 'maryanne',
-            char2: 'wendila',
-            text: `Fluxo de caixa equilibrado e Kanban sem atrasos! ${cast.heroName}, você entendeu que planilhas são quadrados com propósito!`
-          },
-          {
-            speaker: 'WENDILA',
-            char: 'wendila',
-            text: 'Porém, gerenciar um negócio de tecnologia de verdade exige visão estratégica e coragem sob incerteza de mercado!'
-          },
-          {
-            speaker: cast.guideUpper,
-            char: cast.guideKey,
-            text: `Apareço do vácuo corporativo! Dica rápida: use 'Pitch Rápido' e 'Investir' quando o mercado estiver em ALTA. Com verba cheia, mande o 'ROI Máximo'!`
-          },
-          {
-            speaker: 'MARYANNE & WENDILA',
-            char: 'maryanne',
-            char2: 'wendila',
-            text: `Orçamento aprovado e auditoria iniciada! Venha provar que você é ${isHelena ? 'uma verdadeira gestora' : 'um verdadeiro gestor'}!`
-          }
-        ],
-        winText: `Gestão brilhante, ROI positivo e planilha impecável! ${cast.heroName}, você tem visão estratégica. A Insígnia da Gestão é sua!`
-      },
-      redes: {
-        name: 'DUDU & ALISSON',
-        char1: 'dudu',
-        char2: 'alisson',
-        theme: 'theme-redes',
-        maxHp: 155,
-        intro: [
-          {
-            speaker: 'DUDU & ALISSON',
-            char: 'dudu',
-            char2: 'alisson',
-            text: `Cabos crimpados no padrão e firewall ativado! Você já entende a base, ${cast.heroName}. Mas agora você entrou no domínio da Central de Redes!`
-          },
-          {
-            speaker: cast.heroUpper,
-            char: cast.heroKey,
-            text: 'Minha rota tá traçada e minha conexão tá no talo! Podem mandar o tráfego que for!'
-          },
-          {
-            speaker: cast.guideUpper,
-            char: cast.guideKey,
-            text: `Mais veloz que fibra óptica, aqui estou eu! ${cast.heroName}: use 'Port Scan' para derrubar o Firewall deles e 'Estabilizar Rota' se o Ping subir. Aí detone na 'Conexão Fibra'!`
-          },
-          {
-            speaker: 'DUDU & ALISSON',
-            char: 'dudu',
-            char2: 'alisson',
-            text: 'Comutadores ligados e pacotes na fila! Vamos ver se você não perde conexão!'
-          }
-        ],
-        winText: 'Conexão de fibra cristalina, zero pacotes perdidos e latência mínima! Você dominou a rede. Receba a Insígnia da Conexão!'
-      }
-    };
-    return table[area];
-  }
-
-  function getBossPreMissionDialogue(area) {
-    const cast = getCast();
-    const table = {
-      dev: [
-        {
-          speaker: 'FALCÃO',
-          char: 'falcao',
-          text: 'Alysson, quem subiu commit direto na branch principal numa sexta-feira às 18h sem rodar os testes?!'
-        },
-        {
-          speaker: 'ALYSSON',
-          char: 'alysson',
-          text: `Não olha pra mim, na minha máquina funcionava! Opa... e aí, ${cast.heroName}! Veio pro desafio de Dev?`
-        },
-        {
-          speaker: 'FALCÃO',
-          char: 'falcao',
-          text: 'Antes de enfrentar os chefes da programação, vá até os monitores caçar os 3 bugs e montar a sequência lógica do algoritmo!'
-        }
-      ],
-      manut: [
-        {
-          speaker: 'LEÔNCIO',
-          char: 'leoncio',
-          text: 'CARALHO, DALISON! ONDE TU ENFIOU A PORRA DA PASTA TÉRMICA?! Eu precisava dessa pasta pra ontem, o processador vai torrar!!'
-        },
-        {
-          speaker: 'IGOR',
-          char: 'igor',
-          text: `Calma, Leôncio, respira fundo... Olha ali, a visitante ${cast.heroName} acabou de entrar na Oficina.`
-        },
-        {
-          speaker: 'LEÔNCIO',
-          char: 'leoncio',
-          text: 'Argh... foi mal pelo estresse! Mas se você quer a Insígnia do Hardware, primeiro monte o PC e faça a limpeza térmica com os monitores da bancada!'
-        }
-      ],
-      adm: [
-        {
-          speaker: 'MARYANNE',
-          char: 'maryanne',
-          text: 'Olha só a harmonia dessas células perfeitamente alinhadas! São quadrados com propósito, Wendila! Pura arte administrativa!'
-        },
-        {
-          speaker: 'WENDILA',
-          char: 'wendila',
-          text: `Maryanne, controla a empolgação com o Excel! A nova aluna ${cast.heroName} está nos observando.`
-        },
-        {
-          speaker: 'MARYANNE',
-          char: 'maryanne',
-          text: 'Uma futura administradora! Adorei! Mas antes de desafiar nosso orçamento, mostre que domina o Fluxo de Caixa e o Kanban com nossos monitores!'
-        }
-      ],
-      redes: [
-        {
-          speaker: 'ALISSON',
-          char: 'alisson',
-          text: 'Dudu, a latência do gateway explodiu pra 400ms! Certeza que alguém conectou um cabo em loop no switch do rack!'
-        },
-        {
-          speaker: 'DUDU',
-          char: 'dudu',
-          text: `Loop nada, é broadcast storm! Mas espera aí... olá, ${cast.heroName}! Chegou bem na hora do tráfego pesado.`
-        },
-        {
-          speaker: 'DUDU & ALISSON',
-          char: 'dudu',
-          char2: 'alisson',
-          text: 'Quer disputar a Insígnia da Conexão? Primeiro ajude nossa equipe a crimpar os cabos no padrão e blindar o servidor Firewall!'
-        }
-      ]
-    };
-    return table[area];
-  }
-
   function transitionToBattle(area) {
     const fade = document.getElementById('fadeOverlay');
     Sound.select();
@@ -1959,7 +1045,7 @@ const gameApi = (() => {
 
     start(area) {
       const cast = getCast();
-      const data = getBossData(area);
+      const data = getBossData(area, cast);
       this.area = area;
       this.bossHp = data.maxHp;
       this.bossMaxHp = data.maxHp;
@@ -2384,24 +1470,14 @@ const gameApi = (() => {
       Sound.fanfare();
       if (Sound.enabled) Sound.setBgm('explore');
       const area = this.area;
-      const data = getBossData(area);
+      const data = getBossData(area, cast);
       state.progress[area].boss = true;
       state.player.hp = state.player.maxHp;
       Storage.save();
       updateHUD();
 
       const earned = countBadges();
-      const lines = [
-        { speaker: data.name, char: data.char1, char2: data.char2, text: data.winText },
-        { speaker: cast.heroUpper, char: cast.heroKey, text: `Consegui a ${AREA_INFO[area].badge}! (${earned}/4 Insígnias)` }
-      ];
-      if (earned === 4) {
-        lines.push({
-          speaker: cast.guideUpper,
-          char: cast.guideKey,
-          text: `${cast.heroName}, você conquistou TODAS as 4 Insígnias! Volte ao Pátio Central e venha falar comigo para assinar o seu contrato!`
-        });
-      }
+      const lines = getBattleVictoryDialogue(data, AREA_INFO[area].badge, earned, cast);
 
       const fade = document.getElementById('fadeOverlay');
       if (fade) {
@@ -2425,9 +1501,7 @@ const gameApi = (() => {
       if (Sound.enabled) Sound.setBgm('explore');
       state.player.hp = state.player.maxHp;
 
-      const lines = [
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Quase lá, ${cast.heroName}! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!` }
-      ];
+      const lines = getBattleDefeatDialogue(cast);
 
       const fade = document.getElementById('fadeOverlay');
       if (fade) {
@@ -2554,19 +1628,14 @@ const gameApi = (() => {
           state.schoolIntroSeen = true;
           const cast = getCast();
           Storage.save();
-          Dialogue.start([
-            { speaker: cast.guideUpper, char: cast.guideKey, text: `Olá, ${cast.heroFullName}! Seja muito ${cast.welcomeWord.toLowerCase()} à EEEP Jaime Alencar de Oliveira!` },
-            { speaker: cast.heroUpper, char: cast.heroKey, text: `Oi, ${cast.guideName}! Acabei de chegar pela rua para conhecer o curso de Desenvolvimento de Sistemas.` },
-            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Eu vou ser seu guia pelo campus! Temos 4 áreas incríveis: Desenvolvimento, Manutenção, Administração e Redes.' },
-            { speaker: cast.guideUpper, char: cast.guideKey, text: 'Em cada sala, conclua as 2 missões práticas e derrote a dupla de Chefes para ganhar as 4 Insígnias. Fale comigo aqui no pátio sempre que precisar!' }
-          ]);
+          Dialogue.start(getSchoolIntroDialogue(cast));
         }
       }, 150);
     }, 200);
   }
 
   function isSolidAt(px, py) {
-    const map = MAPS[state.currentMap];
+    const map = MAP_DATA[state.currentMap];
     const points = [
       { x: px + 2, y: py + 6 },
       { x: px + state.player.w - 2, y: py + 6 },
@@ -2629,7 +1698,7 @@ const gameApi = (() => {
     if (state.mode !== 'explore') return;
 
     const cast = getCast();
-    const map = MAPS[state.currentMap];
+    const map = MAP_DATA[state.currentMap];
     const cx = state.player.x + state.player.w / 2;
     const cy = state.player.y + state.player.h / 2;
     let fx = cx, fy = cy;
@@ -2672,45 +1741,16 @@ const gameApi = (() => {
       state.player.hp = state.player.maxHp;
       updateHUD();
       Storage.save();
-      Dialogue.start([
-        { speaker: 'CHUVEIRO', char: cast.heroKey, text: 'Splashhh! Banho tomado e energia 100% renovada! Agora você já está pronto para sair pela porta e ir para a EEEP!' }
-      ]);
+      Dialogue.start(getShowerTakenDialogue(cast));
     } else if (target.type === 'poster') {
       Dialogue.start([
         { speaker: target.title, char: cast.heroKey, text: target.text }
       ]);
     } else if (target.type === 'gta') {
-      Dialogue.start([
-        {
-          speaker: 'MICHAEL DE SANTA',
-          char: 'michael',
-          text: 'Inacreditável... Mais de dez anos carregando Los Santos nas costas, e agora a Rockstar troca a gente por esse casal novo, Lucia e Jason, lá em Vice City!'
-        },
-        {
-          speaker: 'FRANKLIN CLINTON',
-          char: 'franklin',
-          text: 'Ah, qual é, Mike! A gente já fez nossa grana e viveu o topo. Deixa o Jason e a Lucia correrem atrás do corre deles agora — pelo menos ninguém mais liga pedindo favor toda hora!'
-        },
-        {
-          speaker: 'TREVOR PHILIPS',
-          char: 'trevor',
-          text: 'LUCIA E JASON?! EU VOU INVADIR VICE CITY DE HELICÓPTERO E MOSTRAR QUEM É O VERDADEIRO PROTAGONISTA DESSA FRANQUIA!!'
-        }
-      ]);
+      Dialogue.start(GTA_DIALOGUE);
     } else if (target.type === 'micael') {
       Sound.select();
-      Dialogue.start([
-        {
-          speaker: 'MICAEL JAQUISON',
-          char: 'micael',
-          text: 'Hee-hee! Olá jovem! Eu sou o Micael Jaquison... Meu maior sonho sempre foi subir nos palcos do mundo inteiro e me tornar o Rei do Pop!'
-        },
-        {
-          speaker: 'MICAEL JAQUISON',
-          char: 'micael',
-          text: 'Enquanto treino meu Moonwalk aqui na calçada, te desejo boa sorte lá na escola! Shamone!'
-        }
-      ]);
+      Dialogue.start(MICAEL_DIALOGUE);
     } else if (target.type === 'david') {
       if (!state.hasBurrito) {
         Sound.success();
@@ -2718,46 +1758,17 @@ const gameApi = (() => {
         syncCharacterUI();
         updateHUD();
         Storage.save();
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: `¡Hola, ${cast.heroName}! Bem-vindo ao Arriba Sr Carlos! Eu sou o David.`
-          },
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'Toma aqui por conta da casa o nosso lendário SUPER BURRITO CALIFORNIANO! Você pode comer quando quiser pelo botão [🌯 COMER] lá em cima — ele te dá 1,1x de velocidade por tempo ilimitado!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('first', cast));
       } else if (!state.burritoActive) {
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'O Super Burrito Californiano já está com você! Clique no botão [🌯 COMER] no topo da tela para ativar seus 1,1x de velocidade ilimitados!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('hasBurrito', cast));
       } else {
-        Dialogue.start([
-          {
-            speaker: 'DAVID — ARRIBA SR CARLOS',
-            char: 'david',
-            text: 'Dá pra ver que o Super Burrito Californiano já bateu! Você está voando baixo com 1,1x de velocidade!'
-          }
-        ]);
+        Dialogue.start(getDavidDialogue('active', cast));
       }
     } else if (target.type === 'cafeteria_staff') {
       Sound.heal();
       state.player.hp = state.player.maxHp;
       updateHUD();
-      Dialogue.start([
-        {
-          speaker: target.name,
-          char: 'npc',
-          text: `Bom apetite, ${cast.heroName}! Servi um prato reforçado do refeitório da EEEP. Sua energia foi 100% restaurada!`
-        }
-      ]);
+      Dialogue.start(getCafeteriaDialogue(target.name, cast));
     } else if (target.type === 'student') {
       Dialogue.start([
         { speaker: target.name, char: target.char || 'npc', text: target.text }
@@ -2767,43 +1778,30 @@ const gameApi = (() => {
     } else if (target.type === 'sofa') {
       const isDamaged = state.player.hp < 100;
       if (isDamaged) {
-        Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Você se acomoda no macio e elegante sofá de couro vermelho da Administração. O descanso revitalizou suas forças!' },
-          { speaker: 'SISTEMA', char: cast.heroKey, text: '✨ Seu HP foi totalmente recuperado (100 HP)!' }
-        ], () => {
+        Dialogue.start(getSofaDialogue(true, cast), () => {
           Sound.heal();
           state.player.hp = 100;
           updateHUD();
         });
       } else {
-        Dialogue.start([
-          { speaker: 'SOFÁ DA ADMINISTRAÇÃO', char: cast.heroKey, text: 'Um clássico e aconchegante sofá de couro vermelho com manta listrada e capitonê. Um lugar perfeito para reuniões e descanso na Gestão!' }
-        ]);
+        Dialogue.start(getSofaDialogue(false, cast));
       }
     } else if (target.type === 'sign' || target.type === 'swing') {
       Dialogue.start([{ speaker: target.title || 'PLACA DA ESCOLA', char: cast.heroKey, text: target.text }]);
     } else if (target.type === 'doom_pc') {
       const cast = getCast();
-      Dialogue.start([
-        {
-          speaker: 'PC RETRÔ DO LABORATÓRIO',
-          char: cast.heroKey,
-          text: 'Alguém deixou um terminal MS-DOS aberto rodando DOOM.EXE (1993) nesse computador!'
-        }
-      ], () => {
+      Dialogue.start(getDoomPcDialogue(cast), () => {
         DoomGame.start();
       });
     } else if (target.type === 'mission') {
       startMinigame(target.area, target.mNum);
     } else if (target.type === 'boss') {
       const prog = state.progress[target.area];
-      const bData = getBossData(target.area);
+      const bData = getBossData(target.area, cast);
       if (prog.boss) {
-        Dialogue.start([
-          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Você já venceu nosso desafio e conquistou nossa Insígnia! Parabéns, ${cast.heroName}!` }
-        ]);
+        Dialogue.start(getBossDefeatedDialogue(bData.name, cast.heroName));
       } else if (!prog.m1 || !prog.m2) {
-        Dialogue.start(getBossPreMissionDialogue(target.area));
+        Dialogue.start(getBossPreMissionDialogue(target.area, cast));
       } else {
         Dialogue.start(bData.intro, () => {
           transitionToBattle(target.area);
@@ -4090,7 +3088,7 @@ const gameApi = (() => {
 
   function renderGame() {
     const cast = getCast();
-    const map = MAPS[state.currentMap];
+    const map = MAP_DATA[state.currentMap];
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     for (let r = 0; r < ROWS; r++) {
@@ -4564,7 +3562,7 @@ const gameApi = (() => {
         state.player.frame = (state.player.frame + 1) % 2;
       }
 
-      const map = MAPS[state.currentMap];
+      const map = MAP_DATA[state.currentMap];
       const pc = Math.floor((state.player.x + state.player.w / 2) / TILE);
       const pr = Math.floor((state.player.y + state.player.h / 2) / TILE);
       for (const p of map.portals) {
@@ -4574,13 +3572,7 @@ const gameApi = (() => {
               showerPromptCooldown = 60;
               Sound.error();
               Input.keys.down = false;
-              Dialogue.start([
-                {
-                  speaker: getCast().heroUpper,
-                  char: getCast().heroKey,
-                  text: 'Opa! Melhor eu ir no banheiro à direita tomar um banho antes de sair de casa!'
-                }
-              ]);
+              Dialogue.start(getShowerPromptDialogue(getCast()));
             }
             break;
           }
@@ -4639,18 +3631,7 @@ const gameApi = (() => {
       const cast = getCast();
       Storage.save();
       Sound.rooster();
-      Dialogue.start([
-        {
-          speaker: '🌅 AMANHECER — CÓ-CO-RO-CÓÓÓ!',
-          char: cast.heroKey,
-          text: 'Os galos estão cantando lá fora! Um novo dia começou no seu quarto.'
-        },
-        {
-          speaker: cast.heroUpper,
-          char: cast.heroKey,
-          text: `Bocejo... Hoje é dia de visitar a EEEP Jaime Alencar de Oliveira! Primeiro vou passar no banheiro ali à direita para tomar um banho (aperte A perto do chuveiro).`
-        }
-      ]);
+      Dialogue.start(getMorningIntroDialogue(cast));
     }
   }
 
@@ -4756,9 +3737,7 @@ const gameApi = (() => {
       state.mode = 'explore';
       updateHUD();
       if (Sound.enabled) Sound.setBgm('explore');
-      Dialogue.start([
-        { speaker: cast.guideUpper, char: cast.guideKey, text: `Jogo carregado com sucesso! ${cast.welcomeWord} de volta, ${cast.heroName}.` }
-      ]);
+      Dialogue.start(getContinueGameDialogue(cast));
     }
   };
 
@@ -4794,7 +3773,7 @@ const gameApi = (() => {
     initGame();
   }
 
-  return { MAPS, drawTile, drawStreetFacade, drawPixelChar, drawFloatingTag };
+  return { MAPS: MAP_DATA, drawTile, drawStreetFacade, drawPixelChar, drawFloatingTag };
 })();
 
 export const { MAPS, drawTile, drawStreetFacade, drawPixelChar, drawFloatingTag } = gameApi;
