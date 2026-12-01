@@ -178,6 +178,7 @@ body {
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid #374151;
+  border: 0;
 }
 
 canvas#gameCanvas {

@@ -385,7 +385,7 @@ const gameApi = (() => {
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
         [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,1,4,1,1,1,4,1,1,1,4,1,1,1,1],
+        [1,1,4,1,1,1,4,1,1,1,4,4,1,1,1],
         [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
         [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
         [9,9,9,9,9,9,9,9,9,9,9,9,9,9,9],
@@ -395,12 +395,11 @@ const gameApi = (() => {
       ],
       labels: [
         { text: '🏠 CASA', x: 2, y: 2.7, color: '#fde047' },
-        { text: '🏫 EEEP JAIME ALENCAR', x: 11, y: 2.85, color: '#4ade80', bg: '#166534' }
       ],
       portals: [
         { x: 2, y: 3, to: 'house', tx: 3, ty: 8, dir: 'up' },
         { x: 6, y: 3, to: 'restaurant', tx: 7, ty: 8, dir: 'up' },
-        { x: 10, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
+        { x: 11, y: 3, to: 'courtyard', tx: 7, ty: 8, dir: 'up' }
       ],
       entities: [
         { id: 'gta_michael', type: 'gta', who: 'michael', x: 1, y: 5, char: 'michael' },
@@ -2262,6 +2261,20 @@ const gameApi = (() => {
       const tile = map.grid[r][c];
       if (tile === 1 || tile === 3 || tile === 5 || tile === 7 || tile === 8 || tile === 10 || tile === 11) return true;
 
+      if (map.theme === 'street') {
+        const restaurantFence = [
+          { x: 132, y: 128, w: 3, h: 50 },
+          { x: 289, y: 128, w: 3, h: 50 },
+          { x: 132, y: 174, w: 58, h: 4 },
+          { x: 240, y: 174, w: 52, h: 4 }
+        ];
+        for (const box of restaurantFence) {
+          if (pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h) {
+            return true;
+          }
+        }
+      }
+
       for (const ent of map.entities) {
         if (ent.type === 'sign' || ent.type === 'poster' || ent.type === 'shower' || ent.type === 'doom_pc') continue;
         if (ent.type === 'sofa') {
@@ -2486,6 +2499,7 @@ const gameApi = (() => {
   canvas.width = CANVAS_WIDTH;
   canvas.height = CANVAS_HEIGHT;
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
   let animTick = 0;
 
   function drawHouseDecorations() {
@@ -2678,28 +2692,39 @@ const gameApi = (() => {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(104, 111, 3, 2);
 
-    // Restaurant facade, golden awning and sombrero.
+    // Restaurant facade — screenshot-accurate Arriba Sr Carlos entrance.
     ctx.fillStyle = '#172033';
     ctx.fillRect(130, 8, 162, 124);
     ctx.fillStyle = '#ffead7';
     ctx.fillRect(134, 27, 154, 103);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(131, 11, 158, 17);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(134, 13, 152, 3);
-    ctx.fillStyle = '#c58a27';
+    // Dark terracotta roof and warm yellow cornice.
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(131, 11, 158, 16);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(134, 12, 152, 12);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(135, 13, 150, 3);
+    ctx.fillStyle = '#78350f';
     ctx.fillRect(131, 26, 158, 3);
     ctx.fillStyle = '#7c2d12';
     ctx.fillRect(190, 18, 44, 4);
+
+    // Sombrero above the restaurant sign.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(190, 16, 44, 3);
     ctx.fillStyle = '#d97706';
-    ctx.fillRect(195, 13, 34, 6);
+    ctx.fillRect(195, 10, 34, 8);
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(200, 8, 24, 6);
-    ctx.fillRect(205, 4, 14, 5);
+    ctx.fillRect(200, 5, 24, 7);
+    ctx.fillRect(205, 1, 14, 6);
     ctx.fillStyle = '#dc2626';
-    ctx.fillRect(196, 16, 33, 2);
+    ctx.fillRect(196, 14, 33, 3);
     ctx.fillStyle = '#16a34a';
-    ctx.fillRect(200, 11, 25, 2);
+    ctx.fillRect(200, 9, 25, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(203, 4, 18, 2);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(187, 18, 50, 2);
 
     // Layered sign with a pixel taco emblem.
     ctx.fillStyle = '#512918';
@@ -2754,7 +2779,20 @@ const gameApi = (() => {
       ctx.fill();
     }
 
-    // Brick corners, barred windows and central wood entrance.
+    // Terracotta roof tiles over the entrance.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(176, 56, 70, 18);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(178, 58, 66, 14);
+    for (let tileX = 179; tileX < 243; tileX += 9) {
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(tileX, 58, 2, 14);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(tileX + 3, 60, 5, 4);
+      ctx.fillRect(tileX + 3, 67, 5, 4);
+    }
+
+    // Brick corners, side windows and central wood entrance.
     ctx.fillStyle = '#9a3412';
     ctx.fillRect(134, 78, 8, 5);
     ctx.fillRect(138, 83, 8, 5);
@@ -2764,33 +2802,42 @@ const gameApi = (() => {
     ctx.fillRect(280, 92, 8, 5);
     drawWindow(148, 84, 28, 30);
     drawWindow(246, 84, 28, 30);
-    ctx.fillStyle = '#8b451f';
-    for (let tileX = 188; tileX < 224; tileX += 7) {
-      ctx.fillRect(tileX, 83, 6, 12);
-      ctx.fillStyle = '#c36c2e';
-      ctx.fillRect(tileX + 1, 84, 4, 2);
-      ctx.fillStyle = '#8b451f';
-    }
-    drawDoor(193, 98, 29, 32);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(188, 76, 46, 56);
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(191, 79, 40, 53);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(193, 82, 36, 50);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(196, 85, 30, 47);
+    ctx.fillStyle = '#a45a22';
+    ctx.fillRect(198, 87, 26, 43);
+    ctx.fillStyle = '#c68a46';
+    ctx.fillRect(200, 89, 22, 4);
+    ctx.fillStyle = '#5b2b11';
+    ctx.fillRect(210, 91, 2, 38);
+    ctx.fillStyle = '#5b2b11';
+    ctx.fillRect(198, 105, 26, 2);
+    ctx.fillRect(198, 119, 26, 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(218, 111, 3, 3);
 
-    // School: red-brick upper floor, white entry wing and broad glass frontage.
+    // School facade: institutional white/gray finish with dark gray horizontal friezes.
     ctx.fillStyle = '#172033';
     ctx.fillRect(291, 7, 186, 124);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(295, 10, 180, 119);
-    ctx.fillStyle = '#b94b30';
+    ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(323, 17, 152, 76);
-    ctx.fillStyle = '#7f3327';
-    for (let brickRow = 0; brickRow < 13; brickRow++) {
-      const brickY = 18 + brickRow * 6;
-      ctx.fillRect(323, brickY, 152, 1);
-      const offset = brickRow % 2 ? 8 : 0;
-      for (let brickX = 323 + offset; brickX < 475; brickX += 18) {
-        ctx.fillRect(brickX, brickY, 1, 6);
-      }
-    }
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(323, 18, 152, 3);
+    ctx.fillRect(323, 68, 152, 3);
+    ctx.fillRect(323, 82, 152, 3);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(323, 21, 152, 2);
+    ctx.fillRect(323, 71, 152, 2);
 
-    // Upper-story blue windows.
+    // Upper-story windows with aligned gridwork.
     const drawSchoolGlass = (x, y, width, height, panes) => {
       ctx.fillStyle = '#334155';
       ctx.fillRect(x - 2, y - 2, width + 4, height + 4);
@@ -2798,43 +2845,42 @@ const gameApi = (() => {
       ctx.fillRect(x, y, width, height);
       for (let pane = 0; pane < panes; pane++) {
         const paneX = x + (width / panes) * pane;
-        ctx.fillStyle = pane % 2 ? '#7dd3fc' : '#38bdf8';
+        ctx.fillStyle = pane % 2 ? '#38bdf8' : '#7dd3fc';
         ctx.fillRect(paneX + 2, y + 2, width / panes - 4, height - 4);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(paneX, y, 2, height);
       }
-      ctx.fillStyle = '#d1d5db';
-      ctx.fillRect(x + width - 2, y, 2, height);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x + width / panes - 1, y, 2, height);
+      ctx.fillRect(x + 2 * width / panes - 1, y, 2, height);
+      ctx.fillRect(x, y + height / 2 - 1, width, 2);
     };
-    drawSchoolGlass(345, 23, 43, 20, 2);
-    drawSchoolGlass(402, 33, 65, 18, 4);
-    drawSchoolGlass(345, 55, 43, 16, 2);
+    drawSchoolGlass(326, 28, 36, 24, 2);
+    drawSchoolGlass(397, 28, 62, 24, 4);
+    drawSchoolGlass(326, 58, 36, 18, 2);
 
     // Main professional-education marquee.
     ctx.fillStyle = '#172033';
-    ctx.fillRect(326, 43, 138, 24);
+    ctx.fillRect(326, 43, 145, 24);
     ctx.fillStyle = '#475569';
-    ctx.fillRect(328, 45, 134, 20);
+    ctx.fillRect(328, 45, 141, 20);
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(330, 47, 130, 16);
+    ctx.fillRect(330, 47, 137, 16);
     ctx.strokeStyle = '#94a3b8';
-    ctx.strokeRect(328.5, 45.5, 133, 19);
+    ctx.strokeRect(328.5, 45.5, 140, 19);
     ctx.fillStyle = '#ef4444';
-    ctx.strokeRect(333, 50, 7, 9);
-    ctx.beginPath();
-    ctx.moveTo(336.5, 50);
-    ctx.lineTo(336.5, 59);
-    ctx.stroke();
-    ctx.fillRect(335, 53, 1, 1);
-    ctx.fillRect(338, 53, 1, 1);
+    ctx.fillRect(334, 50, 9, 10);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(337, 52, 1, 6);
+    ctx.fillRect(339, 52, 1, 6);
     ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 7px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('EDUCAÇÃO PROFISSIONAL', 397, 57);
+    ctx.fillText('EDUCAÇÃO PROFISSIONAL', 398, 57);
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(448, 50, 2, 9);
-    ctx.fillRect(445, 53, 8, 2);
-    ctx.fillRect(447, 51, 4, 6);
+    ctx.beginPath();
+    ctx.arc(454, 55, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(452, 53, 4, 4);
 
     // White entrance wing and its projecting ESCOLA canopy.
     ctx.fillStyle = '#f8fafc';
@@ -2844,66 +2890,104 @@ const gameApi = (() => {
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(294, 19, 3, 73);
 
-    // Lower-story windows and the EEEP green belt.
+    // Lower-story windows, structural columns and EEEP green belt.
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(292, 113, 5, 49);
-    ctx.fillRect(338, 113, 5, 49);
-    ctx.fillStyle = '#d1d5db';
-    ctx.fillRect(294, 113, 2, 49);
-    ctx.fillRect(340, 113, 2, 49);
-    ctx.fillStyle = '#b94b30';
     ctx.fillRect(323, 104, 152, 44);
-    ctx.fillStyle = '#7f3327';
-    for (let brickRow = 0; brickRow < 7; brickRow++) {
-      const brickY = 105 + brickRow * 6;
-      ctx.fillRect(323, brickY, 152, 1);
-      const offset = brickRow % 2 ? 8 : 0;
-      for (let brickX = 323 + offset; brickX < 475; brickX += 18) {
-        ctx.fillRect(brickX, brickY, 1, 6);
-      }
-    }
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(323, 106, 152, 3);
+    ctx.fillRect(323, 142, 152, 3);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(323, 104, 152, 5);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(323, 109, 152, 32);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(323, 88, 152, 16);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(323, 101, 152, 3);
-
-    drawSchoolGlass(384, 105, 25, 27, 2);
-    drawSchoolGlass(414, 105, 25, 27, 2);
-    drawSchoolGlass(444, 105, 28, 27, 3);
-
-    // Recessed entrance, metal gate and broad concrete steps.
-    ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(350, 98, 32, 34);
-    ctx.fillStyle = '#7f1d1d';
-    ctx.fillRect(353, 101, 26, 31);
-    drawDoor(354, 101, 24, 30, true);
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath();
-    ctx.moveTo(294, 113);
-    ctx.lineTo(350, 113);
-    ctx.lineTo(350, 161);
-    ctx.lineTo(294, 161);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(298, 118, 48, 5);
-    ctx.fillRect(298, 128, 48, 5);
-    ctx.fillRect(298, 138, 48, 5);
-    ctx.fillRect(298, 148, 48, 5);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(323, 88, 152, 13);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(323, 88, 152, 3);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(292, 113, 4, 49);
-    ctx.fillRect(350, 113, 4, 49);
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(294, 159, 61, 3);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(268, 98, 83, 16);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(268, 111, 83, 3);
-    ctx.fillStyle = '#2563a6';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('ESCOLA', 309, 109);
+    ctx.fillText('EEEP JAIME ALENCAR', 399, 99);
+
+    drawSchoolGlass(382, 112, 24, 24, 2);
+    drawSchoolGlass(414, 112, 24, 24, 2);
+    drawSchoolGlass(446, 112, 24, 24, 3);
+
+    // Structural columns and the centered metal entrance.
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(323, 112, 30, 30);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(326, 114, 24, 26);
+    ctx.fillStyle = '#164e63';
+    ctx.fillRect(328, 116, 20, 22);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(337, 116, 2, 22);
+    ctx.fillRect(328, 126, 20, 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(326, 140, 24, 2);
+
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(317, 102, 8, 38);
+    ctx.fillRect(350, 102, 8, 38);
+    ctx.fillRect(407, 102, 8, 38);
+    ctx.fillRect(469, 102, 8, 38);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(319, 104, 4, 34);
+    ctx.fillRect(352, 104, 4, 34);
+    ctx.fillRect(409, 104, 4, 34);
+    ctx.fillRect(471, 104, 4, 34);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(317, 138, 8, 4);
+    ctx.fillRect(350, 138, 8, 4);
+    ctx.fillRect(407, 138, 8, 4);
+    ctx.fillRect(469, 138, 8, 4);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(350, 106, 42, 40);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(354, 110, 34, 36);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(357, 115, 3, 29);
+    ctx.fillRect(363, 115, 3, 29);
+    ctx.fillRect(369, 115, 3, 29);
+    ctx.fillRect(375, 115, 3, 29);
+    ctx.fillRect(381, 115, 3, 29);
+    ctx.fillRect(354, 128, 34, 3);
+    ctx.fillStyle = '#d1d5db';
+    ctx.fillRect(354, 110, 34, 2);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(350, 146, 42, 4);
+
+    // Base planters and aligned flag planters.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(300, 146, 44, 10);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(304, 142, 36, 5);
+    for (let flowerX = 307; flowerX < 339; flowerX += 7) {
+      ctx.fillStyle = flowerX % 14 === 5 ? '#f472b6' : '#facc15';
+      ctx.fillRect(flowerX, 140 + (flowerX % 3), 3, 3);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(flowerX + 1, 144, 2, 4);
+    }
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(370, 150, 20, 7);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(373, 146, 14, 5);
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(376, 145, 3, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(382, 146, 3, 3);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(447, 146, 30, 10);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(451, 140, 22, 7);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(456, 137, 12, 8);
+    ctx.fillRect(452, 142, 8, 5);
+    ctx.fillRect(463, 142, 9, 5);
 
     ctx.restore();
   }
@@ -3056,18 +3140,129 @@ const gameApi = (() => {
       }
     };
 
-    // Two outdoor dining spots, with striped parasols and timber fencing.
-    drawUmbrella(160, 125, ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#ef4444', '#facc15']);
-    drawUmbrella(260, 128, ['#ef4444', '#f8fafc', '#ef4444', '#f8fafc', '#ef4444', '#f8fafc']);
-    drawTable(164, 146);
-    drawTable(260, 162);
-    drawPot(181, 149, true);
-    drawPot(226, 165, true);
-    drawFence(132, 59);
-    drawFence(238, 50);
-    drawPixelChar(ctx, 142, 131, 23, 'david', 'down', 0);
-    drawPixelChar(ctx, 172, 137, 23, 'npc', 'down', 0);
-    drawPixelChar(ctx, 244, 145, 23, 'npc', 'down', 0);
+    const drawWoodChair = (cx, y, facingLeft = false) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillRect(cx - 8, y + 15, 16, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cx - 7, y + 2, 14, 11);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(cx - 5, y + 4, 10, 7);
+      ctx.fillStyle = '#5b341f';
+      ctx.fillRect(cx - 7, y + 12, 14, 3);
+      ctx.fillRect(cx - 6, y + 14, 3, 7);
+      ctx.fillRect(cx + 3, y + 14, 3, 7);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(cx - 4, y + 5, 8, 2);
+    };
+
+    const drawSeatedClient = (x, y, skin, shirt, hair, facingLeft = false) => {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+      ctx.fillRect(x - 8, y + 20, 16, 3);
+      ctx.fillStyle = '#312e81';
+      ctx.fillRect(x - 5, y + 12, 4, 8);
+      ctx.fillRect(x + 2, y + 12, 4, 8);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x - 8, y + 18, 16, 3);
+      ctx.fillStyle = shirt;
+      ctx.fillRect(x - 7, y + 4, 14, 10);
+      ctx.fillStyle = skin;
+      ctx.fillRect(x - 9, y + 7, 3, 6);
+      ctx.fillRect(x + 6, y + 7, 3, 6);
+      ctx.fillRect(x - 5, y - 3, 10, 8);
+      ctx.fillStyle = hair;
+      ctx.fillRect(x - 6, y - 5, 12, 4);
+      ctx.fillRect(x - 6, y - 2, 2, 7);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(facingLeft ? x - 3 : x + 2, y, 2, 2);
+      ctx.fillRect(facingLeft ? x + 2 : x - 4, y, 1, 1);
+    };
+
+    // Outdoor dining area: exact restaurant patio composition.
+    drawUmbrella(160, 115, ['#ef4444', '#facc15', '#3b82f6', '#22c55e', '#ef4444', '#facc15']);
+    drawUmbrella(260, 118, ['#ef4444', '#f8fafc', '#ef4444', '#f8fafc', '#ef4444', '#f8fafc']);
+
+    // Cacti aligned just below the entrance sign.
+    drawPot(181, 127, true);
+    drawPot(226, 127, true);
+
+    // Left dining table and two seated customers.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(151, 139, 26, 6);
+    ctx.fillStyle = '#a45a22';
+    ctx.fillRect(153, 137, 22, 5);
+    ctx.fillStyle = '#5b341f';
+    ctx.fillRect(162, 143, 4, 13);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(156, 138, 4, 3);
+    ctx.fillRect(168, 138, 4, 3);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(157, 138, 2, 1);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(169, 139, 2, 1);
+    drawWoodChair(142, 136, true);
+    drawWoodChair(186, 136, false);
+    drawSeatedClient(142, 138, '#7c4a2d', '#f97316', '#451a03', true);
+    drawSeatedClient(186, 138, '#f0c497', '#7c3aed', '#78350f', false);
+
+    // Upper right dining table with one customer and empty chair.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(248, 130, 25, 6);
+    ctx.fillStyle = '#a45a22';
+    ctx.fillRect(250, 128, 21, 5);
+    ctx.fillStyle = '#5b341f';
+    ctx.fillRect(258, 134, 4, 10);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(253, 129, 4, 3);
+    ctx.fillRect(265, 129, 4, 3);
+    drawWoodChair(240, 126, true);
+    drawWoodChair(281, 126, false);
+    drawSeatedClient(240, 128, '#f0c497', '#ec4899', '#78350f', true);
+
+    // Lower right dining table with two seated customers.
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(246, 146, 27, 6);
+    ctx.fillStyle = '#a45a22';
+    ctx.fillRect(248, 144, 23, 5);
+    ctx.fillStyle = '#5b341f';
+    ctx.fillRect(258, 150, 4, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(251, 145, 5, 3);
+    ctx.fillRect(264, 145, 5, 3);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(252, 145, 2, 1);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(266, 146, 2, 1);
+    drawWoodChair(238, 142, true);
+    drawWoodChair(282, 142, false);
+    drawSeatedClient(238, 144, '#7c4a2d', '#22c55e', '#09090b', true);
+    drawSeatedClient(282, 144, '#f0c497', '#2563eb', '#78350f', false);
+
+    // Closed wooden fence, with a single 52 px opening in the center of the front.
+    ctx.fillStyle = '#5b341f';
+    ctx.fillRect(132, 128, 3, 50);
+    ctx.fillRect(289, 128, 3, 50);
+    ctx.fillRect(132, 174, 58, 4);
+    ctx.fillRect(240, 174, 52, 4);
+    ctx.fillRect(132, 165, 58, 3);
+    ctx.fillRect(240, 165, 52, 3);
+    for (let postX = 136; postX <= 188; postX += 8) {
+      ctx.fillRect(postX, 162, 3, 16);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(postX, 163, 2, 3);
+      ctx.fillStyle = '#5b341f';
+    }
+    for (let postX = 244; postX <= 288; postX += 8) {
+      ctx.fillRect(postX, 162, 3, 16);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(postX, 163, 2, 3);
+      ctx.fillStyle = '#5b341f';
+    }
+    for (let sideY = 132; sideY <= 168; sideY += 9) {
+      ctx.fillRect(132, sideY, 8, 3);
+      ctx.fillRect(284, sideY, 8, 3);
+    }
+    drawPot(181, 152, false);
+    drawPot(226, 152, false);
 
     // Flower beds, flag poles and facade planters for the school.
     drawPlanter(390, 148, 85);
@@ -3184,9 +3379,11 @@ const gameApi = (() => {
       if (tile === 9) {
         ctx.fillStyle = '#334155';
         ctx.fillRect(x, y, TILE, TILE);
+        ctx.fillStyle = '#172f50';
+        ctx.fillRect(x, y + 27, TILE, 5);
         if (r === 6) {
           ctx.fillStyle = '#facc15';
-          ctx.fillRect(x + 6, y + TILE - 2, 20, 3);
+          ctx.fillRect(x + 5, y + 16, 22, 3);
         }
       } else {
         ctx.fillStyle = (c + r) % 2 === 0 ? '#cbd5e1' : '#94a3b8';
