@@ -1,4 +1,4 @@
-import type { CastInfo, DialogueLine } from '../types/game';
+import type { CastInfo, CharacterDialogueId, CourseAreaKey, DialogueLine } from '../types/game';
 
 /* ==========================================================================
    1. DIÁLOGOS DE INTRODUÇÃO, CASA E TRANSIÇÕES
@@ -545,4 +545,84 @@ export function getBattleDefeatDialogue(cast: CastInfo): DialogueLine[] {
       text: `Quase lá, ${cast.heroName}! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!`
     }
   ];
+}
+
+export interface CharacterDialogueContext {
+  stage?: 'first' | 'hasBurrito' | 'active';
+  guideStage?: 'phone' | 'contract' | 'signed' | 'status';
+  earned?: number;
+  names?: string[];
+  staffName?: string;
+  area?: CourseAreaKey;
+  missionNumber?: 1 | 2;
+  bossName?: string;
+}
+
+export function getDialogueById(
+  dialogueId: CharacterDialogueId,
+  cast: CastInfo,
+  context: CharacterDialogueContext = {}
+): DialogueLine[] {
+  switch (dialogueId) {
+    case 'gta':
+      return GTA_DIALOGUE;
+    case 'micael':
+      return MICAEL_DIALOGUE;
+    case 'david':
+      if (!context.stage) throw new Error('David dialogue requires a stage.');
+      return getDavidDialogue(context.stage, cast);
+    case 'cafeteria-staff':
+      if (!context.staffName) throw new Error('Cafeteria dialogue requires the staff member name.');
+      return getCafeteriaDialogue(context.staffName, cast);
+    case 'student-beatriz':
+      return [{
+        speaker: 'ALUNA BEATRIZ',
+        char: 'npc',
+        text: 'BEATRIZ: Bem-vindo ao pátio central da EEEP! Pelo corredor lá ao fundo você chega nas salas do térreo e na escada para o 2º andar!'
+      }];
+    case 'student-pedro':
+      return [{
+        speaker: 'ALUNO PEDRO',
+        char: 'npc',
+        text: 'PEDRO: Aqui no térreo ficam a Oficina de Manutenção (esquerda) e a Sala de Administração (direita). Subindo a escada vermelha você chega nos labs de Desenvolvimento e Redes!'
+      }];
+    case 'student-camila':
+      return [{
+        speaker: 'ALUNA CAMILA',
+        char: 'npc',
+        text: 'CAMILA: Aqui do 2º andar dá para ver o pátio inteiro lá embaixo pelos corrimãos vermelhos! À esquerda fica o Lab de Desenvolvimento e à direita a Central de Redes.'
+      }];
+    case 'student-rafael':
+      return [{
+        speaker: 'ALUNO RAFAEL',
+        char: 'npc',
+        text: 'RAFAEL: O refeitório da EEEP é enorme! Tem paredes de cobogó para ventilar e a merenda daqui sempre recupera as energias antes das aulas práticas.'
+      }];
+    case 'student-clara':
+      return [{
+        speaker: 'BIBLIOTECÁRIA CLARA',
+        char: 'npc',
+        text: 'CLARA: Bem-vindo à Biblioteca! Aqui temos livros de Algoritmos, Arquitetura de Computadores, Administração e Redes para ajudar nos desafios dos Chefes!'
+      }];
+    case 'mission-intro':
+      if (!context.area || !context.missionNumber) {
+        throw new Error('Mission dialogue requires an area and mission number.');
+      }
+      return getMissionIntroDialogue(context.area, context.missionNumber, cast);
+    case 'boss-pre-mission':
+      if (!context.area) throw new Error('Boss dialogue requires an area.');
+      return getBossPreMissionDialogue(context.area, cast);
+    case 'boss-defeated':
+      if (!context.bossName) throw new Error('Defeated boss dialogue requires the boss name.');
+      return getBossDefeatedDialogue(context.bossName, cast.heroName);
+    case 'guide':
+      if (!context.guideStage) throw new Error('Guide dialogue requires an interaction stage.');
+      if (context.guideStage === 'phone') return getGuidePhoneDialogue(cast);
+      if (context.guideStage === 'contract') return getGuideContractDialogue(cast);
+      if (context.guideStage === 'signed') return getGuideSignedDialogue(cast);
+      if (context.earned === undefined || !context.names) {
+        throw new Error('Guide status dialogue requires earned badges and remaining area names.');
+      }
+      return getGuideStatusDialogue(cast, context.earned, context.names);
+  }
 }

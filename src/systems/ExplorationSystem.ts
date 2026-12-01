@@ -1,18 +1,21 @@
 import {
-  getBossDefeatedDialogue,
-  getBossPreMissionDialogue,
-  getCafeteriaDialogue,
-  getDavidDialogue,
+  getDialogueById,
   getDoomPcDialogue,
   getSchoolIntroDialogue,
   getShowerPromptDialogue,
   getShowerTakenDialogue,
-  getSofaDialogue,
-  GTA_DIALOGUE,
-  MICAEL_DIALOGUE
+  getSofaDialogue
 } from '../data/dialogues';
 import { getBossData } from '../data/bosses';
-import type { CourseAreaKey, CastInfo, DialogueLine, Direction, GameState, KeysState } from '../types/game';
+import { getCharactersForMap, type CharacterDefinition } from '../data/characters';
+import type {
+  CastInfo,
+  CourseAreaKey,
+  DialogueLine,
+  Direction,
+  GameState,
+  KeysState
+} from '../types/game';
 import type { DialogueOptions } from './DialogueSystem';
 
 interface ExplorationEntity {
@@ -29,6 +32,7 @@ interface ExplorationEntity {
   name?: string;
   char?: string;
   requiresShower?: boolean;
+  character?: CharacterDefinition;
 }
 
 interface ExplorationMap {
@@ -71,16 +75,16 @@ interface ExplorationDependencies {
   nextDialogueLine: () => void;
   getBattleQteResolve: () => (() => void) | null;
   talkToGuide: () => void;
-  startMinigame: (area: CourseAreaKey, missionNumber: 1 | 2) => void;
+  startMinigame: (
+    area: CourseAreaKey,
+    missionNumber: 1 | 2,
+    dialogueId: 'mission-intro'
+  ) => void;
   startBattle: (area: CourseAreaKey) => void;
   startDoom: () => void;
   updateHUD: () => void;
   syncCharacterUI: () => void;
   save: () => boolean;
-}
-
-function isCourseAreaKey(area: string): area is CourseAreaKey {
-  return area === 'dev' || area === 'manut' || area === 'adm' || area === 'redes';
 }
 
 const TILE = 32;
@@ -110,6 +114,7 @@ export class ExplorationSystem {
       { x: px + 2, y: py + state.player.h },
       { x: px + state.player.w - 2, y: py + state.player.h }
     ];
+    const entities = this.getEntities(state.currentMap, map);
 
     for (const point of points) {
       const column = Math.floor(point.x / TILE);
@@ -132,7 +137,7 @@ export class ExplorationSystem {
         }
       }
 
-      for (const entity of map.entities) {
+      for (const entity of entities) {
         if (entity.type === 'sign' || entity.type === 'poster' || entity.type === 'shower' || entity.type === 'doom_pc') continue;
         if (entity.type === 'sofa') {
           const sx = entity.x * TILE;
@@ -210,7 +215,7 @@ export class ExplorationSystem {
 
     let target: ExplorationEntity | null = null;
     let bestDist = 44;
-    for (const entity of map.entities) {
+    for (const entity of this.getEntities(state.currentMap, map)) {
       if (entity.type === 'sofa') {
         const sx = entity.x * TILE;
         const sy = entity.y * TILE;
@@ -236,7 +241,9 @@ export class ExplorationSystem {
 
     if (!target) return;
 
-    if (target.type === 'shower') {
+    if (target.character) {
+      this.interactWithCharacter(target.character, cast);
+    } else if (target.type === 'shower') {
       this.dependencies.sound.shower();
       state.showered = true;
       state.player.hp = state.player.maxHp;
@@ -247,35 +254,6 @@ export class ExplorationSystem {
       this.dependencies.startDialogue([
         { speaker: target.title ?? '', char: cast.heroKey, text: target.text ?? '' }
       ]);
-    } else if (target.type === 'gta') {
-      this.dependencies.startDialogue(GTA_DIALOGUE);
-    } else if (target.type === 'micael') {
-      this.dependencies.sound.select();
-      this.dependencies.startDialogue(MICAEL_DIALOGUE);
-    } else if (target.type === 'david') {
-      if (!state.hasBurrito) {
-        this.dependencies.sound.success();
-        state.hasBurrito = true;
-        this.dependencies.syncCharacterUI();
-        this.dependencies.updateHUD();
-        this.dependencies.save();
-        this.dependencies.startDialogue(getDavidDialogue('first', cast));
-      } else if (!state.burritoActive) {
-        this.dependencies.startDialogue(getDavidDialogue('hasBurrito', cast));
-      } else {
-        this.dependencies.startDialogue(getDavidDialogue('active', cast));
-      }
-    } else if (target.type === 'cafeteria_staff') {
-      this.dependencies.sound.heal();
-      state.player.hp = state.player.maxHp;
-      this.dependencies.updateHUD();
-      this.dependencies.startDialogue(getCafeteriaDialogue(target.name ?? '', cast));
-    } else if (target.type === 'student') {
-      this.dependencies.startDialogue([
-        { speaker: target.name ?? '', char: target.char || 'npc', text: target.text ?? '' }
-      ]);
-    } else if (target.type === 'guide') {
-      this.dependencies.talkToGuide();
     } else if (target.type === 'sofa') {
       const isDamaged = state.player.hp < 100;
       if (isDamaged) {
@@ -293,26 +271,77 @@ export class ExplorationSystem {
       ]);
     } else if (target.type === 'doom_pc') {
       this.dependencies.startDialogue(getDoomPcDialogue(cast), () => this.dependencies.startDoom());
-    } else if (
-      target.type === 'mission'
-      && target.area
-      && isCourseAreaKey(target.area)
-      && (target.mNum === 1 || target.mNum === 2)
-    ) {
-      this.dependencies.startMinigame(target.area, target.mNum);
-    } else if (target.type === 'boss' && target.area && isCourseAreaKey(target.area)) {
-      const area = target.area;
-      const progress = state.progress[area];
-      const bossData = getBossData(area, cast);
+    }
+  }
+
+  private getEntities(mapId: string, map: ExplorationMap): ExplorationEntity[] {
+    const characters = getCharactersForMap(mapId).map(character => ({
+      id: character.id,
+      type: 'character',
+      x: character.x,
+      y: character.y,
+      name: character.name,
+      char: character.spriteKey,
+      character
+    }));
+    return [...characters, ...map.entities];
+  }
+
+  private interactWithCharacter(character: CharacterDefinition, cast: CastInfo): void {
+    const { state } = this.dependencies;
+    const interaction = character.interaction;
+
+    if (interaction?.type === 'contract') {
+      this.dependencies.talkToGuide();
+    } else if (interaction?.type === 'burrito') {
+      if (!state.hasBurrito) {
+        this.dependencies.sound.success();
+        state.hasBurrito = true;
+        this.dependencies.syncCharacterUI();
+        this.dependencies.updateHUD();
+        this.dependencies.save();
+        this.dependencies.startDialogue(getDialogueById(character.dialogueId, cast, { stage: 'first' }));
+      } else {
+        const stage = state.burritoActive ? 'active' : 'hasBurrito';
+        this.dependencies.startDialogue(getDialogueById(character.dialogueId, cast, { stage }));
+      }
+    } else if (interaction?.type === 'healing') {
+      this.dependencies.sound.heal();
+      state.player.hp = state.player.maxHp;
+      this.dependencies.updateHUD();
+      this.dependencies.startDialogue(
+        getDialogueById(character.dialogueId, cast, { staffName: character.name })
+      );
+    } else if (interaction?.type === 'select') {
+      this.dependencies.sound.select();
+      this.dependencies.startDialogue(getDialogueById(character.dialogueId, cast));
+    } else if (interaction?.type === 'minigame') {
+      if (character.dialogueId !== 'mission-intro') {
+        throw new Error(`Minigame character "${character.id}" must use the mission-intro dialogue.`);
+      }
+      this.dependencies.startMinigame(
+        interaction.area,
+        interaction.missionNumber,
+        character.dialogueId
+      );
+    } else if (interaction?.type === 'boss') {
+      const progress = state.progress[interaction.area];
+      const bossData = getBossData(interaction.area, cast);
       if (progress.boss) {
-        this.dependencies.startDialogue(getBossDefeatedDialogue(bossData.name, cast.heroName));
+        this.dependencies.startDialogue(
+          getDialogueById('boss-defeated', cast, { bossName: bossData.name })
+        );
       } else if (!progress.m1 || !progress.m2) {
-        this.dependencies.startDialogue(getBossPreMissionDialogue(area, cast));
+        this.dependencies.startDialogue(
+          getDialogueById(character.dialogueId, cast, { area: interaction.area })
+        );
       } else {
         this.dependencies.startDialogue(bossData.intro, () => {
-          this.dependencies.startBattle(area);
+          this.dependencies.startBattle(interaction.area);
         }, { endMode: 'battle' });
       }
+    } else {
+      this.dependencies.startDialogue(getDialogueById(character.dialogueId, cast));
     }
   }
 

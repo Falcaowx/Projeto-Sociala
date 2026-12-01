@@ -13,6 +13,31 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 
 export type AreaKey = 'courtyard' | 'dev' | 'manut' | 'adm' | 'redes';
 export type CourseAreaKey = Exclude<AreaKey, 'courtyard'>;
+export type MapId =
+  | 'house'
+  | 'street'
+  | 'restaurant'
+  | 'courtyard'
+  | 'corridor_1f'
+  | 'corridor_2f'
+  | 'cafeteria'
+  | 'library'
+  | CourseAreaKey;
+
+export type CharacterDialogueId =
+  | 'gta'
+  | 'micael'
+  | 'david'
+  | 'cafeteria-staff'
+  | 'student-beatriz'
+  | 'student-pedro'
+  | 'student-camila'
+  | 'student-rafael'
+  | 'student-clara'
+  | 'guide'
+  | 'mission-intro'
+  | 'boss-pre-mission'
+  | 'boss-defeated';
 
 export interface AreaProgress {
   m1: boolean;

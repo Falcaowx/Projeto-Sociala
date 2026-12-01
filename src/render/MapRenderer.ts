@@ -1,5 +1,6 @@
 import { COLS, ROWS, TILE } from '../constants/game';
 import type { Direction, ProgressState } from '../types/game';
+import { getCharactersForMap } from '../data/characters';
 import { drawPixelChar } from './CharacterRenderer';
 
 interface MapRenderEntity {
@@ -43,6 +44,7 @@ interface MapRenderProgress {
 }
 
 interface MapRenderInput {
+  mapId: string;
   map: MapRenderMap;
   player: MapRenderPlayer;
   cast: { heroKey: string; guideKey: string; guideUpper: string };
@@ -1288,7 +1290,7 @@ export class MapRenderer {
   }
 
   renderGame(input: MapRenderInput): void {
-    const { map, player, cast, progress, contractSigned, hasBurrito, animTick, countBadges } = input;
+    const { mapId, map, player, cast, progress, contractSigned, hasBurrito, animTick, countBadges } = input;
     this.ctx.clearRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height);
 
     for (let r = 0; r < ROWS; r++) {
@@ -1329,48 +1331,54 @@ export class MapRenderer {
           y: ent.y * TILE + 28,
           draw: () => this.drawPixelSofa(ent.x * TILE, ent.y * TILE)
         });
-        return;
       }
-      const ex = ent.x * TILE;
-      const ey = ent.y * TILE;
+    });
 
-      if (ent.type === 'boss') {
+    getCharactersForMap(mapId).forEach(character => {
+      const ex = character.x * TILE;
+      const ey = character.y * TILE;
+      const interaction = character.interaction;
+      if (interaction?.type === 'boss') {
         renderList.push({
           y: ey + 24,
           draw: () => {
-            drawPixelChar(this.ctx, ex - 10, ey, 28, ent.char ?? 'npc', 'down', 0);
-            drawPixelChar(this.ctx, ex + 12, ey, 28, ent.char2 ?? 'npc', 'down', 0);
-            const prog = getCourseAreaProgress(progress, ent.area);
+            drawPixelChar(this.ctx, ex - 10, ey, 28, character.spriteKey, 'down', 0);
+            drawPixelChar(this.ctx, ex + 12, ey, 28, character.spriteKey2 ?? 'npc', 'down', 0);
+            const prog = getCourseAreaProgress(progress, interaction.area);
             if (!prog) return;
             const tag = prog.boss ? '★ VENCIDOS' : (prog.m1 && prog.m2) ? '⚔️ DESAFIAR!' : '🔒 FAÇA 2 MISSÕES';
             this.drawFloatingTag(ex + 16, ey - 6, tag, prog.boss ? '#16a34a' : (prog.m1 && prog.m2) ? '#dc2626' : '#475569');
           }
         });
-      } else {
-        const entityChar = ent.type === 'guide' ? cast.guideKey : ent.char;
-        renderList.push({
-          y: ey + 24,
-          draw: () => {
-            drawPixelChar(this.ctx, ex + 2, ey + 2, 28, entityChar ?? 'npc', 'down', 0);
-            if (ent.type === 'guide') {
-              const allDone = countBadges() === 4 && !contractSigned;
-              this.drawFloatingTag(ex + 16, ey - 4, allDone ? '★ CONTRATO!' : cast.guideUpper, allDone ? '#ca8a04' : '#2563eb');
-            } else if (ent.type === 'mission') {
-              const areaProgress = getCourseAreaProgress(progress, ent.area);
-              const done = ent.mNum === 1
-                ? areaProgress?.m1 ?? false
-                : ent.mNum === 2
-                  ? areaProgress?.m2 ?? false
-                  : false;
-              this.drawFloatingTag(ex + 16, ey - 4, done ? `✓ M${ent.mNum}` : `! MISSÃO ${ent.mNum}`, done ? '#15803d' : '#2563eb');
-            } else if (ent.type === 'david') {
-              this.drawFloatingTag(ex + 16, ey - 4, hasBurrito ? '🌯 DAVID' : '🌯 BURRITO GRÁTIS!', '#ea580c');
-            } else if (ent.type === 'cafeteria_staff') {
-              this.drawFloatingTag(ex + 16, ey - 4, '🍲 MERENDA', '#16a34a');
-            }
-          }
-        });
+        return;
       }
+
+      const spriteKey = interaction?.type === 'contract' ? cast.guideKey : character.spriteKey;
+      renderList.push({
+        y: ey + 24,
+        draw: () => {
+          drawPixelChar(this.ctx, ex + 2, ey + 2, 28, spriteKey, 'down', 0);
+          if (interaction?.type === 'contract') {
+            const allDone = countBadges() === 4 && !contractSigned;
+            this.drawFloatingTag(ex + 16, ey - 4, allDone ? '★ CONTRATO!' : cast.guideUpper, allDone ? '#ca8a04' : '#2563eb');
+          } else if (interaction?.type === 'minigame') {
+            const areaProgress = getCourseAreaProgress(progress, interaction.area);
+            const done = interaction.missionNumber === 1
+              ? areaProgress?.m1 ?? false
+              : areaProgress?.m2 ?? false;
+            this.drawFloatingTag(
+              ex + 16,
+              ey - 4,
+              done ? `✓ M${interaction.missionNumber}` : `! MISSÃO ${interaction.missionNumber}`,
+              done ? '#15803d' : '#2563eb'
+            );
+          } else if (interaction?.type === 'burrito') {
+            this.drawFloatingTag(ex + 16, ey - 4, hasBurrito ? '🌯 DAVID' : '🌯 BURRITO GRÁTIS!', '#ea580c');
+          } else if (interaction?.type === 'healing') {
+            this.drawFloatingTag(ex + 16, ey - 4, '🍲 MERENDA', '#16a34a');
+          }
+        }
+      });
     });
 
     // Jogador dinâmico (Lucas ou Helena)
