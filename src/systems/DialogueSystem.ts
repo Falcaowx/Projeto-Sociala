@@ -1,7 +1,7 @@
-import type { DialogueLine } from '../types/game';
+import type { DialogueLine, GameMode } from '../types/game';
 
 interface DialogueSystemDependencies {
-  setMode: (mode: 'dialogue' | 'explore') => void;
+  setMode: (mode: GameMode) => void;
   showOverlay: () => void;
   hideOverlay: () => void;
   setSpeaker: (speaker: string) => void;
@@ -11,18 +11,28 @@ interface DialogueSystemDependencies {
   playBeep: () => void;
 }
 
+export interface DialogueOptions {
+  endMode?: GameMode | null;
+}
+
 export class DialogueSystem {
   private queue: DialogueLine[] = [];
   private current: DialogueLine | null = null;
   private charIndex = 0;
   private typingTimer: ReturnType<typeof setInterval> | null = null;
   private onComplete: (() => void) | null = null;
+  private endMode: GameMode | null = 'explore';
 
   constructor(private readonly dependencies: DialogueSystemDependencies) {}
 
-  public start(lines: DialogueLine[], onComplete: (() => void) | null = null): void {
+  public start(
+    lines: DialogueLine[],
+    onComplete: (() => void) | null = null,
+    options?: DialogueOptions
+  ): void {
     this.queue = [...lines];
     this.onComplete = onComplete;
+    this.endMode = options?.endMode !== undefined ? options.endMode : 'explore';
     this.dependencies.setMode('dialogue');
     this.dependencies.showOverlay();
     this.nextLine();
@@ -41,7 +51,9 @@ export class DialogueSystem {
 
     if (this.queue.length === 0) {
       this.dependencies.hideOverlay();
-      this.dependencies.setMode('explore');
+      if (this.endMode !== null) {
+        this.dependencies.setMode(this.endMode);
+      }
       const callback = this.onComplete;
       this.onComplete = null;
       if (callback) callback();

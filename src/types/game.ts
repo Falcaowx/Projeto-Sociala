@@ -1,11 +1,13 @@
 export type GameMode =
   | 'title'
+  | 'charSelect'
   | 'explore'
   | 'dialogue'
   | 'minigame'
   | 'battle'
   | 'contract'
-  | 'hof';
+  | 'hof'
+  | 'doom';
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 

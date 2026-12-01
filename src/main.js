@@ -1056,14 +1056,119 @@ const gameApi = (() => {
     updateHUD();
   }
 
-  function startMinigame(area, mNum) {
-    if (state.progress[area]['m' + mNum]) {
-      Dialogue.start([
-        { speaker: 'MONITOR', char: 'npc', text: 'Você já completou esta missão com perfeição! Pode avançar para o próximo desafio.' }
-      ]);
-      return;
-    }
+  function getMissionIntroDialogue(area, mNum) {
+    const cast = getCast();
+    const isHelena = cast.heroKey === 'helena';
+    const table = {
+      dev: {
+        1: [
+          {
+            speaker: 'MONITOR DE CÓDIGO',
+            char: 'npc',
+            text: `E aí, ${cast.heroName}! Nosso script em JavaScript quebrou e está dando tela vermelha de erro no console!`
+          },
+          {
+            speaker: 'MONITOR DE CÓDIGO',
+            char: 'npc',
+            text: 'Preciso da sua atenção: analise as 3 instruções com defeito e aponte a correção certa para o código compilar!'
+          }
+        ],
+        2: [
+          {
+            speaker: 'MONITORA DE ALGORITMOS',
+            char: 'npc',
+            text: `${isHelena ? 'Bem-vinda' : 'Bem-vindo'} ao Terminal de Lógica, ${cast.heroName}! Um bom desenvolvedor pensa na sequência antes de sair digitando.`
+          },
+          {
+            speaker: 'MONITORA DE ALGORITMOS',
+            char: 'npc',
+            text: 'Coloque as 5 etapas do algoritmo na ordem correta para calcular a média e emitir o resultado da aprovação!'
+          }
+        ]
+      },
+      manut: {
+        1: [
+          {
+            speaker: 'MONITOR DA BANCADA',
+            char: 'npc',
+            text: `Cuidado onde pisa, ${cast.heroName}! Tem parafuso, cabo e componente espalhado por toda a bancada.`
+          },
+          {
+            speaker: 'MONITOR DA BANCADA',
+            char: 'npc',
+            text: 'O Leôncio pediu para montar este PC: clique no Componente à esquerda e depois no Slot correspondente na Placa-Mãe!'
+          }
+        ],
+        2: [
+          {
+            speaker: 'MONITORA TÉRMICA',
+            char: 'npc',
+            text: 'Alerta vermelho! Esse processador está fervendo a 95°C porque a poeira entupiu as aletas do cooler!'
+          },
+          {
+            speaker: 'MONITORA TÉRMICA',
+            char: 'npc',
+            text: 'Clique rápido nos focos de poeira e calor antes que o tempo esgote para baixar a temperatura abaixo de 45°C!'
+          }
+        ]
+      },
+      adm: {
+        1: [
+          {
+            speaker: 'MONITOR FINANCEIRO',
+            char: 'npc',
+            text: `Planilhas a postos, ${cast.heroName}! A Maryanne não admite furos nas contas nem decisões sem planejamento financeiro.`
+          },
+          {
+            speaker: 'MONITOR FINANCEIRO',
+            char: 'npc',
+            text: 'Analise cada cenário de receita e despesa e mantenha nosso saldo final de caixa acima de R$ 1.200!'
+          }
+        ],
+        2: [
+          {
+            speaker: 'MONITORA DE GESTÃO',
+            char: 'npc',
+            text: 'O caos corporativo ameaça a sala! Demandas e tarefas estão chegando de todos os lados sem prioridade.'
+          },
+          {
+            speaker: 'MONITORA DE GESTÃO',
+            char: 'npc',
+            text: 'Classifique cada tarefa com agilidade na coluna certa do Kanban: Urgente (fazer agora), Planejar (backlog) ou Concluído!'
+          }
+        ]
+      },
+      redes: {
+        1: [
+          {
+            speaker: 'MONITOR DE REDES',
+            char: 'npc',
+            text: `Fala, ${cast.heroName}! Sem cabeamento estruturado e conector bem feito, não existe internet no campus!`
+          },
+          {
+            speaker: 'MONITOR DE REDES',
+            char: 'npc',
+            text: 'Conecte os 4 pares de fios na ordem correta da norma técnica: Verde, Laranja, Azul e Marrom!'
+          }
+        ],
+        2: [
+          {
+            speaker: 'MONITORA DE FIREWALL',
+            char: 'npc',
+            text: 'Atenção imediata! Nosso gateway está sob bombardeio de pacotes maliciosos tentando invadir o servidor da escola!'
+          },
+          {
+            speaker: 'MONITORA DE FIREWALL',
+            char: 'npc',
+            text: 'Clique com precisão nos pacotes vermelhos (Malware) para bloqueá-los, mas deixe o tráfego verde (HTTP seguro) passar!'
+          }
+        ]
+      }
+    };
+    return table[area][mNum];
+  }
 
+  function openMinigameScreen(area, mNum) {
     state.mode = 'minigame';
     const overlay = document.getElementById('minigameOverlay');
     const body = document.getElementById('mgBody');
@@ -1080,6 +1185,20 @@ const gameApi = (() => {
     else if (area === 'adm' && mNum === 2) runAdmM2(body, feedback);
     else if (area === 'redes' && mNum === 1) runRedesM1(body, feedback);
     else if (area === 'redes' && mNum === 2) runRedesM2(body, feedback);
+  }
+
+  function startMinigame(area, mNum) {
+    if (state.progress[area]['m' + mNum]) {
+      Dialogue.start([
+        { speaker: 'MONITOR', char: 'npc', text: 'Você já completou esta missão com perfeição! Pode avançar para o próximo desafio.' }
+      ]);
+      return;
+    }
+
+    const intro = getMissionIntroDialogue(area, mNum);
+    Dialogue.start(intro, () => {
+      openMinigameScreen(area, mNum);
+    }, { endMode: 'minigame' });
   }
 
   // --- DEV MISSÃO 1: CAÇA AOS BUGS ---
@@ -1593,6 +1712,7 @@ const gameApi = (() => {
   ========================================================================== */
   function getBossData(area) {
     const cast = getCast();
+    const isHelena = cast.heroKey === 'helena';
     const table = {
       dev: {
         name: 'FALCÃO & ALYSSON',
@@ -1601,10 +1721,30 @@ const gameApi = (() => {
         theme: 'theme-dev',
         maxHp: 145,
         intro: [
-          { speaker: 'FALCÃO & ALYSSON', char: 'falcao', char2: 'alysson', text: `Então você é ${cast.heroFullName}! Vamos testar sua lógica no Laboratório de Desenvolvimento!` },
-          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Fique de olho na COMPILAÇÃO CRÍTICA! Quando usar "Compilar Golpe", acerte a zona verde. Se eles lançarem um Bug, use "Debugar"!' }
+          {
+            speaker: 'FALCÃO & ALYSSON',
+            char: 'falcao',
+            char2: 'alysson',
+            text: `Mandou muito bem nas missões, ${cast.heroName}! Mas agora você vai encarar o deploy final contra a dupla de Desenvolvimento!`
+          },
+          {
+            speaker: cast.heroUpper,
+            char: cast.heroKey,
+            text: `${isHelena ? 'Pronta' : 'Pronto'} para o desafio! Testei cada função e meu raciocínio lógico está afiado!`
+          },
+          {
+            speaker: cast.guideUpper,
+            char: cast.guideKey,
+            text: `Surjo do nada no 2º andar para dar o help! ${cast.heroName}: acerte a zona verde no 'Compilar Golpe' para dano crítico! Se eles meterem um Bug, use 'Debugar'!`
+          },
+          {
+            speaker: 'FALCÃO & ALYSSON',
+            char: 'falcao',
+            char2: 'alysson',
+            text: 'Chega de papo no terminal! Vamos ver se sua lógica resiste ao nosso Loop Infinito!'
+          }
         ],
-        winText: `Excelente código, ${cast.heroName}! Você merece a Insígnia do Código!`
+        winText: `Excelente código, ${cast.heroName}! Refatoração impecável e zero bugs em produção. Você conquistou a Insígnia do Código!`
       },
       manut: {
         name: 'IGOR & LEÔNCIO',
@@ -1613,10 +1753,30 @@ const gameApi = (() => {
         theme: 'theme-manut',
         maxHp: 150,
         intro: [
-          { speaker: 'IGOR & LEÔNCIO', char: 'igor', char2: 'leoncio', text: `${cast.welcomeWord} à Oficina de Manutenção, ${cast.heroName}! Aqui só sobrevive quem aguenta o calor do hardware!` },
-          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Controle o TERMÔMETRO (°C)! Ataques fortes aquecem muito. Não deixe passar de 85°C — use "Pasta Térmica" para resfriar e soltar Overclock Seguro!' }
+          {
+            speaker: 'LEÔNCIO',
+            char: 'leoncio',
+            char2: 'igor',
+            text: 'Achei a pasta térmica que o Dalison tinha surrupiado! Agora sim o hardware vai cantar alto!'
+          },
+          {
+            speaker: 'IGOR',
+            char: 'igor',
+            text: `Você montou o PC e limpou os coolers direitinho, ${cast.heroName}. Mas aqui na bancada só passa quem controla o calor sob pressão!`
+          },
+          {
+            speaker: cast.guideUpper,
+            char: cast.guideKey,
+            text: `Broto de novo na sala! Dica de mestre: controle o TERMÔMETRO! Se passar de 85°C você frita. Use 'Pasta Térmica' para resfriar e soltar o 'Overclock Turbo'!`
+          },
+          {
+            speaker: 'LEÔNCIO & IGOR',
+            char: 'leoncio',
+            char2: 'igor',
+            text: 'Preparem os gabinetes e apertem os parafusos! Vamos ver quem aguenta a sobrecarga!'
+          }
         ],
-        winText: 'Montagem limpa e temperatura controlada! Tome a Insígnia do Hardware!'
+        winText: 'Montagem limpa e gabinete gelado! Até o Leôncio parou de reclamar da pasta térmica. Tome a Insígnia do Hardware!'
       },
       adm: {
         name: 'MARYANNE & WENDILA',
@@ -1625,10 +1785,30 @@ const gameApi = (() => {
         theme: 'theme-adm',
         maxHp: 145,
         intro: [
-          { speaker: 'MARYANNE & WENDILA', char: 'maryanne', char2: 'wendila', text: `Sem boa gestão, nenhum sistema para de pé! Vamos testar sua estratégia financeira, ${cast.heroName}!` },
-          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Observe o MERCADO e seu ORÇAMENTO (R$)! Invista quando o mercado estiver em ALTA para acumular verba e usar o "ROI Máximo"!' }
+          {
+            speaker: 'MARYANNE',
+            char: 'maryanne',
+            char2: 'wendila',
+            text: `Fluxo de caixa equilibrado e Kanban sem atrasos! ${cast.heroName}, você entendeu que planilhas são quadrados com propósito!`
+          },
+          {
+            speaker: 'WENDILA',
+            char: 'wendila',
+            text: 'Porém, gerenciar um negócio de tecnologia de verdade exige visão estratégica e coragem sob incerteza de mercado!'
+          },
+          {
+            speaker: cast.guideUpper,
+            char: cast.guideKey,
+            text: `Apareço do vácuo corporativo! Dica rápida: use 'Pitch Rápido' e 'Investir' quando o mercado estiver em ALTA. Com verba cheia, mande o 'ROI Máximo'!`
+          },
+          {
+            speaker: 'MARYANNE & WENDILA',
+            char: 'maryanne',
+            char2: 'wendila',
+            text: `Orçamento aprovado e auditoria iniciada! Venha provar que você é ${isHelena ? 'uma verdadeira gestora' : 'um verdadeiro gestor'}!`
+          }
         ],
-        winText: 'Gestão brilhante e saldo positivo! A Insígnia da Gestão é sua!'
+        winText: `Gestão brilhante, ROI positivo e planilha impecável! ${cast.heroName}, você tem visão estratégica. A Insígnia da Gestão é sua!`
       },
       redes: {
         name: 'DUDU & ALISSON',
@@ -1637,13 +1817,125 @@ const gameApi = (() => {
         theme: 'theme-redes',
         maxHp: 155,
         intro: [
-          { speaker: 'DUDU & ALISSON', char: 'dudu', char2: 'alisson', text: `Chegou na Central de Redes, ${cast.heroName}! Nosso Firewall é impenetrável e o ping vai subir!` },
-          { speaker: cast.guideUpper, char: cast.guideKey, text: 'Dica: Use "Port Scan" para derrubar o FIREWALL deles e "Estabilizar Rota" se o PING ficar alto. Com Firewall OFF e Ping baixo, use "Conexão Fibra"!' }
+          {
+            speaker: 'DUDU & ALISSON',
+            char: 'dudu',
+            char2: 'alisson',
+            text: `Cabos crimpados no padrão e firewall ativado! Você já entende a base, ${cast.heroName}. Mas agora você entrou no domínio da Central de Redes!`
+          },
+          {
+            speaker: cast.heroUpper,
+            char: cast.heroKey,
+            text: 'Minha rota tá traçada e minha conexão tá no talo! Podem mandar o tráfego que for!'
+          },
+          {
+            speaker: cast.guideUpper,
+            char: cast.guideKey,
+            text: `Mais veloz que fibra óptica, aqui estou eu! ${cast.heroName}: use 'Port Scan' para derrubar o Firewall deles e 'Estabilizar Rota' se o Ping subir. Aí detone na 'Conexão Fibra'!`
+          },
+          {
+            speaker: 'DUDU & ALISSON',
+            char: 'dudu',
+            char2: 'alisson',
+            text: 'Comutadores ligados e pacotes na fila! Vamos ver se você não perde conexão!'
+          }
         ],
-        winText: 'Conexão estabelecida sem perda de pacotes! Receba a Insígnia da Conexão!'
+        winText: 'Conexão de fibra cristalina, zero pacotes perdidos e latência mínima! Você dominou a rede. Receba a Insígnia da Conexão!'
       }
     };
     return table[area];
+  }
+
+  function getBossPreMissionDialogue(area) {
+    const cast = getCast();
+    const table = {
+      dev: [
+        {
+          speaker: 'FALCÃO',
+          char: 'falcao',
+          text: 'Alysson, quem subiu commit direto na branch principal numa sexta-feira às 18h sem rodar os testes?!'
+        },
+        {
+          speaker: 'ALYSSON',
+          char: 'alysson',
+          text: `Não olha pra mim, na minha máquina funcionava! Opa... e aí, ${cast.heroName}! Veio pro desafio de Dev?`
+        },
+        {
+          speaker: 'FALCÃO',
+          char: 'falcao',
+          text: 'Antes de enfrentar os chefes da programação, vá até os monitores caçar os 3 bugs e montar a sequência lógica do algoritmo!'
+        }
+      ],
+      manut: [
+        {
+          speaker: 'LEÔNCIO',
+          char: 'leoncio',
+          text: 'CARALHO, DALISON! ONDE TU ENFIOU A PORRA DA PASTA TÉRMICA?! Eu precisava dessa pasta pra ontem, o processador vai torrar!!'
+        },
+        {
+          speaker: 'IGOR',
+          char: 'igor',
+          text: `Calma, Leôncio, respira fundo... Olha ali, a visitante ${cast.heroName} acabou de entrar na Oficina.`
+        },
+        {
+          speaker: 'LEÔNCIO',
+          char: 'leoncio',
+          text: 'Argh... foi mal pelo estresse! Mas se você quer a Insígnia do Hardware, primeiro monte o PC e faça a limpeza térmica com os monitores da bancada!'
+        }
+      ],
+      adm: [
+        {
+          speaker: 'MARYANNE',
+          char: 'maryanne',
+          text: 'Olha só a harmonia dessas células perfeitamente alinhadas! São quadrados com propósito, Wendila! Pura arte administrativa!'
+        },
+        {
+          speaker: 'WENDILA',
+          char: 'wendila',
+          text: `Maryanne, controla a empolgação com o Excel! A nova aluna ${cast.heroName} está nos observando.`
+        },
+        {
+          speaker: 'MARYANNE',
+          char: 'maryanne',
+          text: 'Uma futura administradora! Adorei! Mas antes de desafiar nosso orçamento, mostre que domina o Fluxo de Caixa e o Kanban com nossos monitores!'
+        }
+      ],
+      redes: [
+        {
+          speaker: 'ALISSON',
+          char: 'alisson',
+          text: 'Dudu, a latência do gateway explodiu pra 400ms! Certeza que alguém conectou um cabo em loop no switch do rack!'
+        },
+        {
+          speaker: 'DUDU',
+          char: 'dudu',
+          text: `Loop nada, é broadcast storm! Mas espera aí... olá, ${cast.heroName}! Chegou bem na hora do tráfego pesado.`
+        },
+        {
+          speaker: 'DUDU & ALISSON',
+          char: 'dudu',
+          char2: 'alisson',
+          text: 'Quer disputar a Insígnia da Conexão? Primeiro ajude nossa equipe a crimpar os cabos no padrão e blindar o servidor Firewall!'
+        }
+      ]
+    };
+    return table[area];
+  }
+
+  function transitionToBattle(area) {
+    const fade = document.getElementById('fadeOverlay');
+    Sound.select();
+    if (fade) {
+      fade.classList.add('active');
+      setTimeout(() => {
+        Battle.start(area);
+        setTimeout(() => {
+          fade.classList.remove('active');
+        }, 140);
+      }, 220);
+    } else {
+      Battle.start(area);
+    }
   }
 
   const Battle = {
@@ -2096,7 +2388,6 @@ const gameApi = (() => {
       state.progress[area].boss = true;
       state.player.hp = state.player.maxHp;
       Storage.save();
-      document.getElementById('battleOverlay').classList.remove('active');
       updateHUD();
 
       const earned = countBadges();
@@ -2111,18 +2402,47 @@ const gameApi = (() => {
           text: `${cast.heroName}, você conquistou TODAS as 4 Insígnias! Volte ao Pátio Central e venha falar comigo para assinar o seu contrato!`
         });
       }
-      Dialogue.start(lines);
+
+      const fade = document.getElementById('fadeOverlay');
+      if (fade) {
+        fade.classList.add('active');
+        setTimeout(() => {
+          document.getElementById('battleOverlay').classList.remove('active');
+          Dialogue.start(lines);
+          setTimeout(() => {
+            fade.classList.remove('active');
+          }, 120);
+        }, 180);
+      } else {
+        document.getElementById('battleOverlay').classList.remove('active');
+        Dialogue.start(lines);
+      }
     },
 
     defeat() {
       const cast = getCast();
       Sound.error();
       if (Sound.enabled) Sound.setBgm('explore');
-      document.getElementById('battleOverlay').classList.remove('active');
       state.player.hp = state.player.maxHp;
-      Dialogue.start([
+
+      const lines = [
         { speaker: cast.guideUpper, char: cast.guideKey, text: `Quase lá, ${cast.heroName}! Eu restaurei suas energias. Respire fundo, use a mecânica especial da sala a seu favor e tente novamente!` }
-      ]);
+      ];
+
+      const fade = document.getElementById('fadeOverlay');
+      if (fade) {
+        fade.classList.add('active');
+        setTimeout(() => {
+          document.getElementById('battleOverlay').classList.remove('active');
+          Dialogue.start(lines);
+          setTimeout(() => {
+            fade.classList.remove('active');
+          }, 120);
+        }, 180);
+      } else {
+        document.getElementById('battleOverlay').classList.remove('active');
+        Dialogue.start(lines);
+      }
     }
   };
 
@@ -2483,11 +2803,11 @@ const gameApi = (() => {
           { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Você já venceu nosso desafio e conquistou nossa Insígnia! Parabéns, ${cast.heroName}!` }
         ]);
       } else if (!prog.m1 || !prog.m2) {
-        Dialogue.start([
-          { speaker: bData.name, char: bData.char1, char2: bData.char2, text: `Calma lá, ${cast.heroName}! Antes de nos enfrentar, conclua as 2 missões desta área com os monitores da sala!` }
-        ]);
+        Dialogue.start(getBossPreMissionDialogue(target.area));
       } else {
-        Dialogue.start(bData.intro, () => Battle.start(target.area));
+        Dialogue.start(bData.intro, () => {
+          transitionToBattle(target.area);
+        }, { endMode: 'battle' });
       }
     }
   }
